@@ -10,6 +10,7 @@ export interface GroundVariantAssembly {
   rackLeds: Array<{ mesh: THREE.Mesh; speed: number; phase: number }>;
   erbGroup: THREE.Group;
   extraGroup?: THREE.Group;
+  disposeExtra?: () => void;
 }
 
 /**

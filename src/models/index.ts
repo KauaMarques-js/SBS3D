@@ -114,6 +114,7 @@ export function buildSBSStation(
     indicators,
     dispose() {
       groundVariant.shelter.dispose();
+      groundVariant.disposeExtra?.();
     },
   };
 }
