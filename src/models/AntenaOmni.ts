@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
+import {
+  TOWER_OMNI_MOUNT_Y,
+  TOWER_TRAY_X,
+  getTowerHalfWidthAtY,
+} from './TorreTransmissao';
 
 /**
  * [01] ANTENA OMNI
@@ -12,17 +17,18 @@ export function buildAntenaOmni(pbr: PBRLibrary): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Equipment_01_AntenaOmni';
 
-  const mountY = 30.25;
+  const mountY = TOWER_OMNI_MOUNT_Y;
+  const legHalf = getTowerHalfWidthAtY(mountY);
 
   // Conjunto principal (+X) e secundário simétrico (-X) para silhueta fiel de ERB real
   const sides: Array<{ sign: 1 | -1; radius: number; height: number }> = [
-    { sign: 1, radius: 0.062, height: 3.7 },
-    { sign: -1, radius: 0.056, height: 3.35 },
+    { sign: 1, radius: 0.064, height: 3.8 },
+    { sign: -1, radius: 0.058, height: 3.45 },
   ];
 
   sides.forEach(({ sign, radius, height }) => {
-    const innerX = sign * 0.62;
-    const outerX = sign * 1.68;
+    const innerX = sign * legHalf;
+    const outerX = sign * (legHalf + 1.08);
 
     // Dois braços afastadores galvanizados + mão-francesa diagonal
     group.add(
@@ -132,9 +138,9 @@ export function buildAntenaOmni(pbr: PBRLibrary): THREE.Group {
       createCable(
         [
           new THREE.Vector3(outerX, mountY - 0.14, 0),
-          new THREE.Vector3(outerX - sign * 0.12, mountY - 0.56, 0.12),
-          new THREE.Vector3(sign * 0.72, mountY - 0.65, 0.18),
-          new THREE.Vector3(-0.36, mountY - 0.82, 0.12),
+          new THREE.Vector3(outerX - sign * 0.14, mountY - 0.56, 0.14),
+          new THREE.Vector3(sign * (legHalf + 0.1), mountY - 0.65, 0.18),
+          new THREE.Vector3(TOWER_TRAY_X, mountY - 0.85, 0.12),
         ],
         0.03,
         pbr.blackCable,
@@ -145,8 +151,8 @@ export function buildAntenaOmni(pbr: PBRLibrary): THREE.Group {
   });
 
   // Hitbox invisível confortável no topo da torre para seleção limpa de 01 mesmo na visão geral
-  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(4.4, 5.2, 2.0), pbr.hitProxyMaterial);
-  hitProxy.position.set(0, mountY + 2.1, 0);
+  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.4, 2.2), pbr.hitProxyMaterial);
+  hitProxy.position.set(0, mountY + 2.15, 0);
   hitProxy.userData.isHitProxy = true;
   group.add(hitProxy);
 

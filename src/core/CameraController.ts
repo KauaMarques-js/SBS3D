@@ -261,7 +261,7 @@ export class CameraController {
 
     const groundY = Math.max(0, getTerrainHeight(this.camera.position.x, this.camera.position.z));
     this.camera.position.y = gsap.utils.clamp(groundY + 0.72, 120, this.camera.position.y);
-    this.controls.target.y = gsap.utils.clamp(0.35, 42, this.controls.target.y);
+    this.controls.target.y = gsap.utils.clamp(0.35, 48, this.controls.target.y);
   }
 
   public dispose(): void {

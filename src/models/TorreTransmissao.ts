@@ -7,12 +7,35 @@ export interface TowerBuildResult {
   beacon: THREE.Mesh;
 }
 
+// Dimensões estruturais compartilhadas entre Torre (06), Antena Omni (01) e Rádio Enlace (05)
+export const TOWER_BASE_Y = 0.9;
+export const TOWER_TOTAL_H = 38.1; // Ápice da treliça em y = 39.0m (+7.2m mais alta)
+export const TOWER_APEX_Y = TOWER_BASE_Y + TOWER_TOTAL_H; // 39.0m
+export const TOWER_TIERS = 12;
+export const TOWER_BASE_HALF = 2.85; // Base larga de 5.70m
+export const TOWER_TOP_HALF = 1.18;  // Topo largo de 2.36m (escada + gaiola 100% internas!)
+export const TOWER_TRAY_X = -0.58;
+export const TOWER_LADDER_X = 0.16;
+
+export const TOWER_LINK_MOUNT_Y = 28.65; // Acima do guarda-corpo da plataforma de nível 7 (y = 26.3 + 1.02)
+export const TOWER_OMNI_MOUNT_Y = 37.35; // Topo lateral da torre (abaixo do captor Franklin em y = 44.4m)
+
+/**
+ * Meia-largura exata da seção quadrada da torre em qualquer altura `y`.
+ */
+export function getTowerHalfWidthAtY(y: number): number {
+  const t = THREE.MathUtils.clamp((y - TOWER_BASE_Y) / TOWER_TOTAL_H, 0, 1);
+  return THREE.MathUtils.lerp(TOWER_BASE_HALF, TOWER_TOP_HALF, Math.pow(t, 0.88));
+}
+
 /**
  * [06] TORRE DE TRANSMISSÃO
- * Torre autoportante treliçada em aço (seções alternadas laranja-sinalização e branco desgastado),
- * chapas de ligação, plataformas intermediárias com guarda-corpo, escada marinheiro com gaiola,
- * esteiramento vertical + horizontal proporcional ao porte (BT enxuto ou MT/AT),
- * para-raios acima de todas as antenas e luz de balizamento.
+ * Torre autoportante treliçada em aço mais larga e alta (39m de treliça / ~44.4m até o para-raios):
+ * - 12 seções alternadas laranja-sinalização e branco fosco com chapas de ligação
+ * - Plataformas intermediárias e de topo com VÃO REAL DE PASSAGEM (alçapão) para a escada + gaiola
+ * - Escada marinheiro com gaiola 100% contida no interior da treliça do chão ao topo
+ * - Esteiramento vertical + horizontal proporcional ao porte (BT enxuto ou MT/AT)
+ * - Para-raios Franklin claramente acima das Antenas Omni (01) e do balizador aeronáutico
  */
 export function buildTorreTransmissao(
   pbr: PBRLibrary,
@@ -26,24 +49,23 @@ export function buildTorreTransmissao(
   // ---------------------------------------------------------------------------
   // 1. Bloco de fundação em concreto + 4 sapatas estruturais + chumbadores
   // ---------------------------------------------------------------------------
-  const mainSlab = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.56, 6.9), pbr.concrete);
+  const mainSlab = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.56, 7.5), pbr.concrete);
   mainSlab.position.y = 0.28;
   mainSlab.castShadow = true;
   mainSlab.receiveShadow = true;
   group.add(mainSlab);
 
-  const slabRim = new THREE.Mesh(new THREE.BoxGeometry(7.05, 0.08, 7.05), pbr.concreteDark);
+  const slabRim = new THREE.Mesh(new THREE.BoxGeometry(7.65, 0.08, 7.65), pbr.concreteDark);
   slabRim.position.y = 0.08;
   slabRim.receiveShadow = true;
   group.add(slabRim);
 
-  const baseY = 0.9;
-  const totalH = 30.9;
-  const tiers = 10;
-  const baseHalf = 2.35;
-  const topHalf = 0.56;
+  const baseY = TOWER_BASE_Y;
+  const totalH = TOWER_TOTAL_H;
+  const tiers = TOWER_TIERS;
 
-  const getHalf = (t: number) => THREE.MathUtils.lerp(baseHalf, topHalf, Math.pow(t, 0.86));
+  const getHalf = (t: number) =>
+    THREE.MathUtils.lerp(TOWER_BASE_HALF, TOWER_TOP_HALF, Math.pow(t, 0.88));
   const getCorners = (t: number): THREE.Vector3[] => {
     const h = getHalf(t);
     const y = baseY + t * totalH;
@@ -56,25 +78,25 @@ export function buildTorreTransmissao(
   };
 
   // Sapatas, chapas de base e chumbadores (InstancedMesh para parafusos)
-  const boltGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6);
+  const boltGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.14, 6);
   const bolts = new THREE.InstancedMesh(boltGeo, pbr.chromeFastener, 16);
   const boltDummy = new THREE.Object3D();
   let boltIdx = 0;
 
   getCorners(0).forEach((c) => {
-    const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.42, 0.92), pbr.concrete);
+    const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.42, 1.04), pbr.concrete);
     pedestal.position.set(c.x, 0.72, c.z);
     pedestal.castShadow = true;
     pedestal.receiveShadow = true;
     group.add(pedestal);
 
-    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.56), pbr.galvanized);
+    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.055, 0.64), pbr.galvanized);
     basePlate.position.set(c.x, 0.94, c.z);
     basePlate.castShadow = true;
     group.add(basePlate);
 
-    for (const bx of [-0.19, 0.19]) {
-      for (const bz of [-0.19, 0.19]) {
+    for (const bx of [-0.22, 0.22]) {
+      for (const bz of [-0.22, 0.22]) {
         boltDummy.position.set(c.x + bx, 0.99, c.z + bz);
         boltDummy.rotation.set(0, 0, 0);
         boltDummy.updateMatrix();
@@ -84,11 +106,74 @@ export function buildTorreTransmissao(
   });
   group.add(bolts);
 
+  // Vão retangular de passagem (alçapão) alinhado à escada + gaiola em TODAS as plataformas
+  const ladderX = TOWER_LADDER_X; // +0.16
+  const cageRadius = 0.34;
+  const cageCenterX = ladderX + 0.24; // +0.40 -> gaiola ocupa x = [0.06 .. 0.74], z = [-0.34 .. 0.34]
+  const hatchXMin = ladderX - 0.1;    // +0.06
+  const hatchXMax = cageCenterX + cageRadius + 0.08; // +0.82
+  const hatchZMin = -(cageRadius + 0.08); // -0.42
+  const hatchZMax = cageRadius + 0.08;    // +0.42
+
+  const addPlatformWithLadderHatch = (py: number, platSize: number) => {
+    const rh = platSize * 0.5;
+    const deckT = 0.075;
+
+    const addDeckRect = (x0: number, x1: number, z0: number, z1: number) => {
+      const w = x1 - x0;
+      const d = z1 - z0;
+      if (w <= 0.02 || d <= 0.02) return;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, deckT, d), pbr.platformGrating);
+      mesh.position.set((x0 + x1) * 0.5, py, (z0 + z1) * 0.5);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+
+    // 4 trechos de piso gradeado emoldurando o vão aberto da escada (alçapão real)
+    addDeckRect(-rh, hatchXMin, -rh, rh);              // Trecho esquerdo (-X)
+    addDeckRect(hatchXMax, rh, -rh, rh);               // Trecho direito (+X)
+    addDeckRect(hatchXMin, hatchXMax, -rh, hatchZMin); // Trecho posterior (-Z)
+    addDeckRect(hatchXMin, hatchXMax, hatchZMax, rh);  // Trecho frontal (+Z)
+
+    // Moldura metálica estrutural em volta do vão de passagem da escada
+    const framePts = [
+      new THREE.Vector3(hatchXMin, py + 0.032, hatchZMin),
+      new THREE.Vector3(hatchXMax, py + 0.032, hatchZMin),
+      new THREE.Vector3(hatchXMax, py + 0.032, hatchZMax),
+      new THREE.Vector3(hatchXMin, py + 0.032, hatchZMax),
+    ];
+    for (let f = 0; f < 4; f++) {
+      group.add(createStrut(framePts[f], framePts[(f + 1) % 4], 0.024, pbr.galvanized, 6));
+    }
+
+    // Guarda-corpo perimetral (altura 1.04m)
+    const railH = 1.04;
+    const railPts = [
+      new THREE.Vector3(-rh, py, -rh),
+      new THREE.Vector3(rh, py, -rh),
+      new THREE.Vector3(rh, py, rh),
+      new THREE.Vector3(-rh, py, rh),
+    ];
+    for (let r = 0; r < 4; r++) {
+      const rn = (r + 1) % 4;
+      const pBot = railPts[r];
+      const pTop = pBot.clone().setY(py + railH);
+      const pNextTop = railPts[rn].clone().setY(py + railH);
+      const pMid = pBot.clone().setY(py + railH * 0.52);
+      const pNextMid = railPts[rn].clone().setY(py + railH * 0.52);
+
+      group.add(createStrut(pBot, pTop, 0.024, pbr.galvanized, 6));
+      group.add(createStrut(pTop, pNextTop, 0.024, pbr.galvanized, 6));
+      group.add(createStrut(pMid, pNextMid, 0.018, pbr.galvanized, 6));
+    }
+  };
+
   // ---------------------------------------------------------------------------
-  // 2. Estrutura Treliçada Autoportante (10 seções alternadas Laranja / Branco)
+  // 2. Estrutura Treliçada Autoportante (12 seções alternadas Laranja / Branco)
   //    + Chapas de ligação (gusset plates) nos nós
   // ---------------------------------------------------------------------------
-  const gussetGeo = new THREE.BoxGeometry(0.24, 0.24, 0.05);
+  const gussetGeo = new THREE.BoxGeometry(0.26, 0.26, 0.055);
   const gussetMatrices: THREE.Matrix4[] = [];
   const gDummy = new THREE.Object3D();
 
@@ -98,8 +183,8 @@ export function buildTorreTransmissao(
     const c0 = getCorners(t0);
     const c1 = getCorners(t1);
     const mat = s % 2 === 0 ? pbr.towerOrange : pbr.towerWhite;
-    const legRadius = THREE.MathUtils.lerp(0.095, 0.048, t0);
-    const braceRadius = THREE.MathUtils.lerp(0.042, 0.026, t0);
+    const legRadius = THREE.MathUtils.lerp(0.105, 0.056, t0);
+    const braceRadius = THREE.MathUtils.lerp(0.045, 0.028, t0);
 
     for (let i = 0; i < 4; i++) {
       const next = (i + 1) % 4;
@@ -111,8 +196,8 @@ export function buildTorreTransmissao(
       group.add(createStrut(c0[i], c1[next], braceRadius, mat, 6));
       group.add(createStrut(c0[next], c1[i], braceRadius, mat, 6));
 
-      // Sub-travessa horizontal intermediária nos 4 primeiros módulos (reforço real de base)
-      if (s < 4) {
+      // Sub-travessa horizontal intermediária nos 5 primeiros módulos (reforço estrutural)
+      if (s < 5) {
         const midA = c0[i].clone().lerp(c1[i], 0.5);
         const midB = c0[next].clone().lerp(c1[next], 0.5);
         group.add(createStrut(midA, midB, braceRadius * 0.85, mat, 6));
@@ -122,48 +207,17 @@ export function buildTorreTransmissao(
       const faceAng = Math.atan2(c1[next].z - c1[i].z, c1[next].x - c1[i].x);
       gDummy.position.copy(c1[i]);
       gDummy.rotation.set(0, -faceAng, 0);
-      gDummy.scale.setScalar(1 - t1 * 0.35);
+      gDummy.scale.setScalar(1 - t1 * 0.3);
       gDummy.updateMatrix();
       gussetMatrices.push(gDummy.matrix.clone());
     }
 
-    // Plataformas de descanso metálicas com guarda-corpo nos níveis 3, 6 e 9
-    if (s === 3 || s === 6 || s === 9) {
+    // Plataformas de descanso com abertura da escada nos níveis 3 (13.6m), 7 (26.3m) e 11 (39.0m)
+    if (s === 3 || s === 7 || s === 11) {
       const half = getHalf(t1);
       const py = baseY + t1 * totalH;
-      const platSize = half * 2.18;
-
-      // Grade de piso metálico industrial (grating) sem brilho espelhado
-      const deck = new THREE.Mesh(
-        new THREE.BoxGeometry(platSize, 0.08, platSize),
-        pbr.platformGrating
-      );
-      deck.position.y = py;
-      deck.castShadow = true;
-      deck.receiveShadow = true;
-      group.add(deck);
-
-      // Rodapé de segurança (toe-board) + guarda-corpo perimetral (altura 1.05m)
-      const railH = 1.02;
-      const rh = platSize * 0.5;
-      const railPts = [
-        new THREE.Vector3(-rh, py, -rh),
-        new THREE.Vector3(rh, py, -rh),
-        new THREE.Vector3(rh, py, rh),
-        new THREE.Vector3(-rh, py, rh),
-      ];
-      for (let r = 0; r < 4; r++) {
-        const rn = (r + 1) % 4;
-        const pBot = railPts[r];
-        const pTop = pBot.clone().setY(py + railH);
-        const pNextTop = railPts[rn].clone().setY(py + railH);
-        const pMid = pBot.clone().setY(py + railH * 0.52);
-        const pNextMid = railPts[rn].clone().setY(py + railH * 0.52);
-
-        group.add(createStrut(pBot, pTop, 0.022, pbr.galvanized, 6));
-        group.add(createStrut(pTop, pNextTop, 0.022, pbr.galvanized, 6));
-        group.add(createStrut(pMid, pNextMid, 0.018, pbr.galvanized, 6));
-      }
+      const platSize = half * 2.16;
+      addPlatformWithLadderHatch(py, platSize);
     }
   }
 
@@ -172,66 +226,68 @@ export function buildTorreTransmissao(
   group.add(gussetMesh);
 
   // ---------------------------------------------------------------------------
-  // 3. Escada Marinheiro Central com Degraus e Gaiola Guarda-Corpo (InstancedMesh)
+  // 3. Escada Marinheiro Central + Gaiola Guarda-Corpo (100% INTERNA à treliça!)
   // ---------------------------------------------------------------------------
-  const ladderX = 0.26;
-  const ladderTopY = baseY + totalH;
+  const ladderTopY = TOWER_APEX_Y;
+  // Montantes sobem até a altura do guarda-corpo da plataforma de topo (1.0m acima do piso, sem extrapolar a torre)
+  const railTopY = ladderTopY + 0.98;
   group.add(
     createStrut(
-      new THREE.Vector3(ladderX, 0.56, -0.22),
-      new THREE.Vector3(ladderX, ladderTopY + 0.6, -0.22),
-      0.024,
+      new THREE.Vector3(ladderX, 0.56, -0.2),
+      new THREE.Vector3(ladderX, railTopY, -0.2),
+      0.022,
       pbr.galvanized,
       6
     )
   );
   group.add(
     createStrut(
-      new THREE.Vector3(ladderX, 0.56, 0.22),
-      new THREE.Vector3(ladderX, ladderTopY + 0.6, 0.22),
-      0.024,
+      new THREE.Vector3(ladderX, 0.56, 0.2),
+      new THREE.Vector3(ladderX, railTopY, 0.2),
+      0.022,
       pbr.galvanized,
       6
     )
   );
 
-  // Degraus espaçados a cada 0.36m
-  const rungCount = Math.floor((ladderTopY - 0.9) / 0.36);
-  const rungGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.44, 6);
+  // Degraus espaçados a cada 0.36m até o piso da plataforma de topo
+  const rungCount = Math.floor((ladderTopY - 0.85) / 0.36);
+  const rungGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.4, 6);
   rungGeo.rotateX(Math.PI / 2);
   const rungs = new THREE.InstancedMesh(rungGeo, pbr.galvanized, rungCount);
   const rDummy = new THREE.Object3D();
   for (let i = 0; i < rungCount; i++) {
-    rDummy.position.set(ladderX, 0.95 + i * 0.36, 0);
+    rDummy.position.set(ladderX, 0.92 + i * 0.36, 0);
     rDummy.rotation.set(0, 0, 0);
     rDummy.updateMatrix();
     rungs.setMatrixAt(i, rDummy.matrix);
   }
   group.add(rungs);
 
-  // Arcos do guarda-corpo (gaiola de proteção) de y = 3.2m até o topo
-  const hoopCount = Math.floor((ladderTopY - 3.2) / 1.15);
-  const hoopGeo = new THREE.TorusGeometry(0.36, 0.014, 5, 16, Math.PI * 1.35);
+  // Arcos da gaiola de proteção (de y = 3.2m até logo abaixo da plataforma de topo, 100% dentro dos montantes)
+  const cageTopY = ladderTopY - 0.2;
+  const hoopCount = Math.floor((cageTopY - 3.2) / 1.18);
+  const hoopGeo = new THREE.TorusGeometry(cageRadius, 0.013, 5, 16, Math.PI * 1.35);
   hoopGeo.rotateX(Math.PI / 2);
   hoopGeo.rotateY(-Math.PI * 0.67);
   const hoops = new THREE.InstancedMesh(hoopGeo, pbr.galvanized, hoopCount);
   for (let i = 0; i < hoopCount; i++) {
-    rDummy.position.set(ladderX + 0.24, 3.2 + i * 1.15, 0);
+    rDummy.position.set(cageCenterX, 3.2 + i * 1.18, 0);
     rDummy.rotation.set(0, 0, 0);
     rDummy.updateMatrix();
     hoops.setMatrixAt(i, rDummy.matrix);
   }
   group.add(hoops);
 
-  // Longarinas verticais da gaiola
+  // Longarinas verticais da gaiola (alinhadas ao arco interno)
   for (const ang of [-0.9, 0, 0.9]) {
-    const sx = ladderX + 0.24 + Math.cos(ang) * 0.36;
-    const sz = Math.sin(ang) * 0.36;
+    const sx = cageCenterX + Math.cos(ang) * cageRadius;
+    const sz = Math.sin(ang) * cageRadius;
     group.add(
       createStrut(
         new THREE.Vector3(sx, 3.2, sz),
-        new THREE.Vector3(sx, ladderTopY - 0.1, sz),
-        0.012,
+        new THREE.Vector3(sx, cageTopY, sz),
+        0.011,
         pbr.galvanized,
         5
       )
@@ -241,12 +297,12 @@ export function buildTorreTransmissao(
   // ---------------------------------------------------------------------------
   // 4. Esteiramento Vertical + Feixe Coaxial Proporcional (BT: 2 cabos enxutos / MT: 6 cabos)
   // ---------------------------------------------------------------------------
-  const trayX = -0.34;
+  const trayX = TOWER_TRAY_X;
   const trayHalfW = isBT ? 0.17 : 0.34;
   group.add(
     createStrut(
       new THREE.Vector3(trayX, 0.56, -trayHalfW),
-      new THREE.Vector3(trayX, ladderTopY - 0.4, -trayHalfW),
+      new THREE.Vector3(trayX, ladderTopY - 0.3, -trayHalfW),
       isBT ? 0.022 : 0.028,
       pbr.darkSteel,
       6
@@ -255,7 +311,7 @@ export function buildTorreTransmissao(
   group.add(
     createStrut(
       new THREE.Vector3(trayX, 0.56, trayHalfW),
-      new THREE.Vector3(trayX, ladderTopY - 0.4, trayHalfW),
+      new THREE.Vector3(trayX, ladderTopY - 0.3, trayHalfW),
       isBT ? 0.022 : 0.028,
       pbr.darkSteel,
       6
@@ -263,11 +319,11 @@ export function buildTorreTransmissao(
   );
 
   // Travessas da esteira vertical + abraçadeiras de fixação dos cabos (InstancedMesh)
-  const clampCount = Math.floor((ladderTopY - 3.0) / 1.15);
+  const clampCount = Math.floor((ladderTopY - 3.0) / 1.2);
   const clampGeo = new THREE.BoxGeometry(0.09, 0.04, trayHalfW * 2.15);
   const clamps = new THREE.InstancedMesh(clampGeo, pbr.galvanized, clampCount);
   for (let i = 0; i < clampCount; i++) {
-    rDummy.position.set(trayX - 0.04, 3.2 + i * 1.15, 0);
+    rDummy.position.set(trayX - 0.04, 3.2 + i * 1.2, 0);
     rDummy.rotation.set(0, 0, 0);
     rDummy.updateMatrix();
     clamps.setMatrixAt(i, rDummy.matrix);
@@ -312,7 +368,7 @@ export function buildTorreTransmissao(
 
   // Esteiramento Horizontal (Ponte de Cabos Torre -> ERB BT ou Abrigo MT)
   const bridgeHalfW = isBT ? 0.2 : 0.42;
-  const bridgeStanchions = isBT ? [-2.2, -3.7] : [-1.9, -3.45];
+  const bridgeStanchions = isBT ? [-2.4, -3.7] : [-2.1, -3.45];
   bridgeStanchions.forEach((sx) => {
     group.add(createStrut(new THREE.Vector3(sx, 0.08, -bridgeHalfW), new THREE.Vector3(sx, yBridge, -bridgeHalfW), 0.036, pbr.galvanized, 7));
     group.add(createStrut(new THREE.Vector3(sx, 0.08, bridgeHalfW), new THREE.Vector3(sx, yBridge, bridgeHalfW), 0.036, pbr.galvanized, 7));
@@ -325,50 +381,50 @@ export function buildTorreTransmissao(
 
   group.add(createStrut(new THREE.Vector3(trayX, yBridge, -bridgeHalfW), new THREE.Vector3(bridgeEndX, yBridge, -bridgeHalfW), 0.03, pbr.galvanized, 6));
   group.add(createStrut(new THREE.Vector3(trayX, yBridge, bridgeHalfW), new THREE.Vector3(bridgeEndX, yBridge, bridgeHalfW), 0.03, pbr.galvanized, 6));
-  for (let bx = -0.8; bx >= bridgeEndX + 0.2; bx -= 0.45) {
+  for (let bx = -1.0; bx >= bridgeEndX + 0.2; bx -= 0.45) {
     group.add(createStrut(new THREE.Vector3(bx, yBridge, -bridgeHalfW), new THREE.Vector3(bx, yBridge, bridgeHalfW), 0.014, pbr.galvanized, 5));
   }
 
   // ---------------------------------------------------------------------------
-  // 5. Para-raios Franklin claramente ACIMA das Antenas Omni (y=34.72) e do Balizador
+  // 5. Para-raios Franklin claramente ACIMA das Antenas Omni e do Balizador
   // ---------------------------------------------------------------------------
-  const apexY = baseY + totalH; // 31.80
-  const mastH = 4.55; // Topo do mastro em 36.35 (+1.63m acima do topo das Omnis!)
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.055, mastH, 10), pbr.galvanized);
+  const apexY = TOWER_APEX_Y; // 39.0m
+  const mastH = 4.95; // Topo do mastro em 43.95m (captor chega a 44.39m)
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.06, mastH, 10), pbr.galvanized);
   mast.position.y = apexY + mastH * 0.5;
   mast.castShadow = true;
   group.add(mast);
 
-  // Captor Franklin com 3 pontas em cobre no ponto mais alto de toda a estação (y = 36.78)
+  // Captor Franklin com 3 pontas em cobre no ponto mais alto de toda a estação (y = 44.39)
   const franklinY = apexY + mastH;
-  const franklinBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8), pbr.copperBusbar);
+  const franklinBase = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 8), pbr.copperBusbar);
   franklinBase.position.y = franklinY;
   group.add(franklinBase);
   for (let f = 0; f < 3; f++) {
     const a = (f / 3) * Math.PI * 2;
     const tipStart = new THREE.Vector3(0, franklinY + 0.04, 0);
-    const tipEnd = new THREE.Vector3(Math.cos(a) * 0.16, franklinY + 0.44, Math.sin(a) * 0.16);
+    const tipEnd = new THREE.Vector3(Math.cos(a) * 0.17, franklinY + 0.44, Math.sin(a) * 0.17);
     group.add(createStrut(tipStart, tipEnd, 0.011, pbr.copperBusbar, 5));
   }
 
-  // Luz balizadora aeronáutica protegida dentro do cone do para-raios (y = 35.15)
-  const beaconY = apexY + 3.2;
-  group.add(createStrut(new THREE.Vector3(0, beaconY, 0), new THREE.Vector3(0.42, beaconY, 0), 0.02, pbr.galvanized, 6));
-  const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 12), pbr.darkSteel);
-  beaconBase.position.set(0.42, beaconY + 0.03, 0);
+  // Luz balizadora aeronáutica protegida dentro do cone do para-raios (y = 42.5m)
+  const beaconY = apexY + 3.45;
+  group.add(createStrut(new THREE.Vector3(0, beaconY, 0), new THREE.Vector3(0.46, beaconY, 0), 0.022, pbr.galvanized, 6));
+  const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 12), pbr.darkSteel);
+  beaconBase.position.set(0.46, beaconY + 0.03, 0);
   group.add(beaconBase);
 
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), pbr.beaconRed.clone());
-  beacon.position.set(0.42, beaconY + 0.18, 0);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 14), pbr.beaconRed.clone());
+  beacon.position.set(0.46, beaconY + 0.18, 0);
   group.add(beacon);
 
-  // Hitbox estrutural limpa no corpo da treliça (evita que o clique "passe" pelos vãos vazios da torre)
+  // Hitbox estrutural limpa cobrindo a nova torre mais larga e alta
   const towerHitProxy = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.85, 2.35, 28.0, 4),
+    new THREE.CylinderGeometry(1.45, 2.9, 34.5, 4),
     pbr.hitProxyMaterial
   );
   towerHitProxy.rotation.y = Math.PI / 4;
-  towerHitProxy.position.y = 14.9;
+  towerHitProxy.position.y = 18.2;
   towerHitProxy.userData.isHitProxy = true;
   group.add(towerHitProxy);
 

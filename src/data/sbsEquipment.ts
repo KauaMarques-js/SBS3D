@@ -48,16 +48,16 @@ export interface EquipmentSpec {
 }
 
 export const MENU_CAMERA_POSE: CameraPose = {
-  position: [24.0, 16.5, 31.5],
-  target: [-1.4, 14.5, 0.0],
+  position: [28.0, 20.0, 36.5],
+  target: [-1.2, 18.2, 0.0],
 };
 
 export const MENU_CAMERA_FOV = 52;
 export const HERO_CAMERA_FOV = 44;
 
 export const OVERVIEW_POSE: CameraPose = {
-  position: [16.5, 11.2, 21.8],
-  target: [-1.8, 10.2, 0.0],
+  position: [19.5, 13.8, 25.5],
+  target: [-1.8, 13.0, 0.0],
 };
 
 export const HERO_CAMERA_POSE: CameraPose = OVERVIEW_POSE;
@@ -115,8 +115,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [6.8, 32.8, 7.6],
-      target: [1.35, 31.8, 0.0],
+      position: [7.8, 39.8, 8.4],
+      target: [1.9, 39.0, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
@@ -309,16 +309,16 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     description:
       'Responsável por irradiar e receber os sinais de ERB para ERB, assegurando a comunicação ponto a ponto com outras unidades da rede.',
     detailedOverview:
-      'A antena parabólica de Rádio Enlace (micro-ondas ponto a ponto) interliga esta Estação Rádio Base a outra estação remota no horizonte sem depender de cabos terrestres. Seu radome frontal branco protege o alimentador contra chuva e vento mantendo o feixe altamente direcional, enquanto o conjunto traseiro de ajuste fino de azimute e elevação permite o alinhamento milimétrico necessário para máxima estabilidade de backhaul.',
+      'A antena parabólica de Rádio Enlace (micro-ondas ponto a ponto) interliga esta Estação Rádio Base a outra estação remota no horizonte sem depender de cabos terrestres. Seu refletor parabólico côncavo metálico concentra o sinal no alimentador central (feed horn) sustentado por três hastes tripé, enquanto o conjunto traseiro (ODU + ajuste fino de azimute e elevação) garante alinhamento milimétrico e máxima estabilidade de backhaul.',
     highlights: [
       'Antena parabólica direcional de alta precisão alinhada visualmente com a torre ERB remota no horizonte.',
-      'Radome frontal branco fosco com carenagem lateral e anel de vedação em borracha para proteção ambiental.',
+      'Refletor parabólico côncavo em alumínio fosco com alimentador central (feed horn) e 3 hastes tripé.',
       'Unidade transceptora traseira (ODU) acoplada diretamente atrás do refletor parabólico para minimizar perdas.',
       'Suporte lateral afastado da treliça com fusos roscados de ajuste fino de azimute e elevação.',
     ],
     technicalSpecs: [
       { label: 'Tipo de Enlace', value: 'Micro-ondas ponto a ponto (ERB ↔ ERB)' },
-      { label: 'Proteção Frontal', value: 'Radome convexo branco fosco vedado' },
+      { label: 'Refletor', value: 'Parabólico côncavo metálico + feed horn' },
       { label: 'Unidade Ativa', value: 'Transceptor ODU acoplado na traseira' },
       { label: 'Alinhamento', value: 'Ajuste fino mecânico (azimute e elevação)' },
       { label: 'Montagem', value: 'Mastro lateral no terço superior da torre' },
@@ -331,14 +331,14 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       {
         key: 'front',
         label: 'Vista Frontal',
-        caption: 'Radome frontal branco fosco ligeiramente convexo e rebordo fino de vedação voltados para o horizonte.',
+        caption: 'Refletor parabólico côncavo em alumínio com alimentador central (feed horn) e 3 hastes tripé.',
         direction: [1.0, 0.08, 0.14],
         distanceFactor: 2.25,
       },
       {
         key: 'side',
         label: 'Vista Lateral',
-        caption: 'Perfil lateral mostrando a carenagem, a casca parabólica traseira, a caixa ODU e o mastro afastador.',
+        caption: 'Perfil lateral mostrando a profundidade côncava da parábola, o alimentador frontal, a caixa ODU e o mastro afastador.',
         direction: [0.06, 0.1, 1.0],
         distanceFactor: 2.3,
       },
@@ -352,8 +352,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [5.0, 25.4, 4.6],
-      target: [1.55, 24.75, 0.25],
+      position: [6.2, 29.4, 4.9],
+      target: [2.25, 28.65, 0.28],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
@@ -410,8 +410,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [20.5, 16.5, 25.0],
-      target: [0.0, 14.5, 0.0],
+      position: [24.0, 20.5, 29.5],
+      target: [0.0, 18.5, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.14,
     },
