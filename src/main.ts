@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import gsap from 'gsap';
+import './styles.css';
+import { initGSAP } from './core/gsapSetup';
+import { CameraController } from './core/CameraController';
+import { EquipmentSnapshotter } from './core/EquipmentSnapshotter';
+import { InteractionManager } from './core/InteractionManager';
+import { SceneManager } from './core/SceneManager';
+import { EquipmentId, EquipmentSpec, getEquipmentById } from './data/sbsEquipment';
+import { buildTerrainAndYard } from './environment/TerrainAndYard';
+import { buildVegetation } from './environment/Vegetation';
+import { createPBRLibrary } from './materials/pbrLibrary';
+import { buildSBSStation } from './models';
+import { EquipmentDetailView } from './ui/EquipmentDetailView';
+import { EquipmentModal } from './ui/EquipmentModal';
+import { InteractionHint } from './ui/InteractionHint';
+import { StartMenu } from './ui/StartMenu';
+
+function bootstrap(): void {
+  initGSAP();
+
+  const container = document.getElementById('canvas-root');
+  if (!container) throw new Error('Container #canvas-root não encontrado');
+
+  let isStarted = false;
+  let startTransitionTl: gsap.core.Timeline | null = null;
+  let interaction: InteractionManager | null = null;
+
+  const interactionHint = new InteractionHint();
+  const bootCurtain = document.getElementById('boot-curtain');
+
+  let startMenu: StartMenu | null = null;
+
+  const onFirstFrame = () => {
+    startMenu?.playIntro();
+    if (!bootCurtain) return;
+    gsap.to(bootCurtain, {
+      autoAlpha: 0,
+      duration: 0.48,
+      ease: 'power2.out',
+      onComplete: () => bootCurtain.remove(),
+    });
+  };
+
+  // 1. Motor 3D, iluminação física, domo de céu e PMREM
+  const sceneManager = new SceneManager(container, onFirstFrame);
+  const pbr = createPBRLibrary(sceneManager.renderer.capabilities.getMaxAnisotropy());
+
+  // 2. Ambiente em campo aberto
+  const env = buildTerrainAndYard(pbr);
+  sceneManager.scene.add(env.group);
+
+  const vegetation = buildVegetation();
+  sceneManager.scene.add(vegetation.group);
+
+  // 3. Montagem integrada dos 6 equipamentos da SBS
+  const station = buildSBSStation(pbr, env.remoteDishTarget);
+  sceneManager.scene.add(station.root);
+
+  const snapshotter = new EquipmentSnapshotter(
+    sceneManager.renderer,
+    station.equipmentGroups,
+    sceneManager.scene.environment
+  );
+
+  const allIndicators = [
+    ...station.indicators,
+    {
+      mesh: env.remoteBeacon,
+      speed: 2.0,
+      phase: 1.4,
+      minIntensity: 0.35,
+      maxIntensity: 3.0,
+    },
+  ];
+
+  // 4. Câmera inicia em Modo Menu (pose aberta, idle suave, OrbitControls travado)
+  const camCtrl = new CameraController(
+    sceneManager.camera,
+    sceneManager.renderer.domElement
+  );
+
+  let selectedId: EquipmentId | null = null;
+  let shelterInteriorDiscovered = false;
+
+  const detailView = new EquipmentDetailView({
+    onClose: () => {
+      if (isStarted) {
+        camCtrl.controls.enabled = true;
+      }
+    },
+    onSelectConnected: (connectedId) => {
+      selectEquipment(connectedId);
+      const nextSpec = getEquipmentById(connectedId);
+      const snaps = snapshotter.getSnapshots(nextSpec);
+      detailView.show(nextSpec, snaps);
+    },
+  });
+
+  const openLearnMore = (spec: EquipmentSpec) => {
+    interactionHint.hideHoverTooltip();
+    camCtrl.controls.enabled = false;
+    const snaps = snapshotter.getSnapshots(spec);
+    detailView.show(spec, snaps);
+  };
+
+  const dismissSelection = () => {
+    if (!isStarted || detailView.isOpen()) return;
+    selectedId = null;
+    interaction?.setSelected(null);
+    interactionHint.hideHoverTooltip();
+    interactionHint.hideInteriorHintIfActive();
+    modal.hide();
+    if (station.shelter.isOpen()) {
+      station.shelter.setOpen(false);
+    }
+    camCtrl.resetToOverview();
+  };
+
+  const selectEquipment = (id: EquipmentId) => {
+    if (!isStarted) return;
+    const spec = getEquipmentById(id);
+    selectedId = id;
+
+    interactionHint.hideHoverTooltip();
+    interactionHint.markFirstInteraction();
+
+    if (id === '02' || id === '03') {
+      interactionHint.markInteriorInteraction();
+    }
+
+    interaction?.setSelected(id);
+
+    if (spec.opensShelter) {
+      const wasClosed = !station.shelter.isOpen();
+      station.shelter.setOpen(true);
+
+      if (id === '04' && wasClosed && !shelterInteriorDiscovered) {
+        shelterInteriorDiscovered = true;
+        interactionHint.showInteriorHintOnce(0.5);
+        interaction?.playDiscoveryWave(['02', '03'], 0.56);
+      }
+    } else {
+      interactionHint.hideInteriorHintIfActive();
+      if (station.shelter.isOpen()) {
+        station.shelter.setOpen(false);
+      }
+    }
+
+    camCtrl.focusOn(spec.camera);
+    modal.show(spec);
+  };
+
+  const modal = new EquipmentModal(dismissSelection, openLearnMore);
+
+  interaction = new InteractionManager(
+    sceneManager.camera,
+    sceneManager.renderer.domElement,
+    station.equipmentGroups,
+    {
+      onSelect: selectEquipment,
+      onDismiss: dismissSelection,
+      isShelterOpen: () => station.shelter.isOpen(),
+      onHoverChange: (hoveredId, clientX, clientY) => {
+        if (!isStarted || detailView.isOpen()) return;
+        if (hoveredId && hoveredId !== selectedId) {
+          const spec = getEquipmentById(hoveredId);
+          interactionHint.updateHoverTooltip(spec.shortName, clientX, clientY);
+        } else {
+          interactionHint.hideHoverTooltip();
+        }
+      },
+    }
+  );
+  interaction.setEnabled(false);
+
+  // 5. Menu Inicial + Timeline GSAP de Transição Cinematográfica de Zoom
+  const beginExperience = () => {
+    if (isStarted || startTransitionTl) return;
+
+    const menuExitTl = startMenu!.createExitTimeline();
+    const cameraZoomTl = camCtrl.createStartZoomTimeline();
+
+    startTransitionTl = gsap.timeline({
+      onComplete: () => {
+        startTransitionTl = null;
+        isStarted = true;
+        interaction?.setEnabled(true);
+        interactionHint.showInitialHint(0.2);
+        interaction?.playDiscoveryWave(['04', '06', '05', '01'], 0.25);
+      },
+    });
+
+    startTransitionTl
+      .add(menuExitTl, 0)
+      .add(cameraZoomTl, camCtrl.isReducedMotion() ? 0 : '-=0.2');
+  };
+
+  startMenu = new StartMenu(beginExperience);
+
+  // 6. Loop de animação leve
+  sceneManager.addFrameCallback((elapsed) => {
+    camCtrl.update(elapsed);
+    vegetation.update(elapsed);
+
+    for (const ind of allIndicators) {
+      const mat = ind.mesh.material as THREE.MeshStandardMaterial;
+      const wave = 0.5 + 0.5 * Math.sin(elapsed * ind.speed + ind.phase);
+      mat.emissiveIntensity = ind.minIntensity + wave * (ind.maxIntensity - ind.minIntensity);
+    }
+  });
+
+  sceneManager.start();
+
+  window.addEventListener('beforeunload', () => {
+    startTransitionTl?.kill();
+    startMenu?.dispose();
+    detailView.dispose();
+    snapshotter.dispose();
+    interaction?.dispose();
+    interactionHint.dispose();
+    modal.dispose();
+    camCtrl.dispose();
+    station.dispose();
+    vegetation.dispose();
+    pbr.dispose();
+    sceneManager.dispose();
+  });
+
+  (window as unknown as Record<string, unknown>).__SBS_STATE__ = {
+    isStarted: () => isStarted,
+    beginExperience,
+    getSelectedId: () => selectedId,
+    isShelterOpen: () => station.shelter.isOpen(),
+    selectEquipment,
+    openLearnMore: (id: EquipmentId) => openLearnMore(getEquipmentById(id)),
+    dismissSelection,
+  };
+}
+
+bootstrap();

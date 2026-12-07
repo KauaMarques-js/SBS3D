@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1b2a" />
+  <title>Estação Rádio Base — SBS 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Cena 3D 100vw x 100vh limpa (zero legendas, pins ou barras fixas) -->
+  <div id="canvas-root" aria-label="Visualizador 3D interativo da Estação Rádio Base SBS"></div>
+
+  <!-- Cortina rápida de inicialização (desaparece no 1º frame) -->
+  <div id="boot-curtain" aria-hidden="true"></div>
+
+  <!-- Tela de Menu Inicial cinematográfica (removida totalmente ao começar) -->
+  <section id="start-menu" class="start-menu" aria-label="Boas-vindas à Estação Rádio Base SBS">
+    <div class="start-menu-content">
+      <div class="start-tag start-anim">
+        <span class="start-tag-dot" aria-hidden="true"></span>
+        <span>ESTAÇÃO RÁDIO BASE • SBS</span>
+      </div>
+      <h1 class="start-title start-anim">Partes da SBS</h1>
+      <p class="start-subtitle start-anim">
+        Explore em 3D os equipamentos que garantem a comunicação em campo.
+      </p>
+      <div class="start-cta-wrap start-anim">
+        <button id="btn-start-experience" class="start-cta-btn" type="button">
+          <span>Começar Experiência</span>
+          <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feedback tátil sutil de toque/clique no espaço 3D -->
+  <div id="tap-ripple" aria-hidden="true"></div>
+
+  <!-- Micro-dica efêmera de descoberta (some definitivamente após primeira interação) -->
+  <div id="interaction-hint" class="interaction-hint" role="status" aria-live="polite" aria-hidden="true">
+    <span class="hint-icon-wrap" aria-hidden="true">
+      <span class="hint-pulse-ring"></span>
+      <svg class="hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 11V4.5a1.5 1.5 0 0 1 3 0V11" />
+        <path d="M15 9.5a1.5 1.5 0 0 1 3 0V12" />
+        <path d="M18 11a1.5 1.5 0 0 1 3 0v3.5a6.5 6.5 0 0 1-6.5 6.5h-1.2a6.5 6.5 0 0 1-5.2-2.6L5.6 15a1.5 1.5 0 0 1 2.2-2l1.2 1.2V7.5a1.5 1.5 0 0 1 3 0V11" />
+      </svg>
+    </span>
+    <span id="interaction-hint-text" class="hint-text"></span>
+  </div>
+
+  <!-- Tooltip ultracompacto de hover (apenas desktop, some ao sair ou abrir card) -->
+  <div id="hover-tooltip" class="hover-tooltip" aria-hidden="true">
+    <span id="hover-tooltip-name" class="hover-tooltip-name"></span>
+    <span class="hover-tooltip-sep" aria-hidden="true">•</span>
+    <span class="hover-tooltip-cta">Clique para abrir</span>
+  </div>
+
+  <!-- Card Técnico Minimalista (invisível até clique direto no equipamento 3D) -->
+  <aside
+    id="equipment-modal"
+    class="equipment-modal"
+    role="dialog"
+    aria-modal="false"
+    aria-hidden="true"
+    aria-labelledby="modal-title"
+  >
+    <div class="modal-drag-handle" aria-hidden="true"></div>
+
+    <header class="modal-header">
+      <div class="modal-heading-group">
+        <div class="modal-meta">
+          <span id="modal-badge" class="modal-badge">01</span>
+          <span id="modal-subtitle" class="modal-subtitle"></span>
+        </div>
+        <h2 id="modal-title" class="modal-title"></h2>
+      </div>
+      <button
+        id="modal-close"
+        class="modal-close-btn"
+        type="button"
+        aria-label="Fechar painel técnico"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </header>
+
+    <div id="modal-body" class="modal-body"></div>
+
+    <footer class="modal-footer">
+      <button id="modal-learn-more" class="modal-learn-more-btn" type="button">
+        <span>Saiba mais</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9" />
+          <line x1="10" y1="14" x2="21" y2="3" />
+          <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+        </svg>
+      </button>
+    </footer>
+  </aside>
+
+  <!-- Ficha Técnica Expandida ("Saiba mais" — Vistas Frontal, Lateral, Perspectiva e Especificações) -->
+  <div
+    id="detail-overlay"
+    class="detail-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-labelledby="detail-title"
+  >
+    <div id="detail-sheet" class="detail-sheet">
+      <header class="detail-header">
+        <div class="detail-heading">
+          <div class="modal-meta">
+            <span id="detail-badge" class="modal-badge">01</span>
+            <span id="detail-subtitle" class="modal-subtitle"></span>
+          </div>
+          <h2 id="detail-title" class="detail-title"></h2>
+        </div>
+        <button
+          id="detail-close"
+          class="detail-close-btn"
+          type="button"
+          aria-label="Voltar para a cena 3D"
+        >
+          <span>Voltar ao 3D</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="detail-grid">
+        <!-- Galeria de Vistas 3D (Frente, Lateral e Perspectiva/Traseira) -->
+        <section class="detail-gallery" aria-label="Vistas técnicas do equipamento">
+          <div class="detail-stage">
+            <img id="detail-main-img" class="detail-main-img" alt="" />
+          </div>
+          <p id="detail-view-caption" class="detail-view-caption"></p>
+          <div id="detail-thumbs" class="detail-thumbs" role="tablist" aria-label="Selecionar ângulo de visualização"></div>
+        </section>
+
+        <!-- Informações Técnicas Completas -->
+        <section id="detail-info" class="detail-info"></section>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

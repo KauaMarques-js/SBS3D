@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESTAÇÃO RÁDIO BASE — SBS 3D</title>
+
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: {
+              950: '#040b1a',
+              900: '#07142b',
+              800: '#0d2247',
+            },
+            royal: '#1d63dc',
+            cyanTech: '#38bdf8',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- GSAP 3 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <!-- Three.js ES Modules via Importmap -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #7ab8f5;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Glassmorphism HUD */
+    .glass-panel {
+      background: linear-gradient(155deg, rgba(7, 20, 43, 0.86) 0%, rgba(4, 11, 26, 0.93) 100%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-pill {
+      background: rgba(7, 20, 43, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Pins 3D flutuantes */
+    .pin-3d {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 10;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.22s ease;
+    }
+
+    .pin-3d-inner {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 4px;
+      border-radius: 9999px;
+      background: rgba(7, 20, 43, 0.84);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .pin-3d:hover .pin-3d-inner,
+    .pin-3d.active .pin-3d-inner {
+      background: rgba(29, 99, 220, 0.94);
+      border-color: #7dd3fc;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.65);
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    .pin-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #1d63dc;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .pin-3d.active .pin-badge,
+    .pin-3d:hover .pin-badge {
+      background: #38bdf8;
+      color: #040b1a;
+    }
+
+    #hover-tooltip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(16px, -50%);
+      transition: opacity 0.16s ease;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Container WebGL -->
+  <div id="canvas-container"></div>
+
+  <!-- Camada de Pins 3D -->
+  <div id="pins-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Tooltip de Hover -->
+  <div id="hover-tooltip" class="glass-pill px-3 py-1.5 rounded-xl text-xs text-slate-100">
+    <span id="tooltip-num" class="font-extrabold text-cyanTech mr-1.5">01</span>
+    <span id="tooltip-title" class="font-semibold">ANTENA OMNI</span>
+    <span class="text-slate-400 ml-1.5">• Clique para inspecionar</span>
+  </div>
+
+  <!-- Badge Superior Esquerdo -->
+  <header class="fixed top-4 left-4 z-20 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-md">
+    <div class="glass-pill pointer-events-auto rounded-2xl px-4 py-3">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="w-2 h-2 rounded-full bg-cyanTech animate-pulse"></span>
+        <span class="text-[10px] font-bold uppercase tracking-widest text-cyanTech">Simulação 3D Interativa</span>
+      </div>
+      <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+        ESTAÇÃO RÁDIO BASE — <span class="text-cyanTech">SBS 3D</span>
+      </h1>
+      <p class="text-[11px] sm:text-xs text-slate-300 mt-0.5 leading-snug">
+        Torre completa e integração dos equipamentos em campo
+      </p>
+    </div>
+  </header>
+
+  <!-- Painel Lateral Direito (Detalhes do Equipamento) -->
+  <aside id="info-panel"
+    class="fixed top-20 sm:top-6 right-4 bottom-24 w-[calc(100vw-2rem)] sm:w-[390px] z-30 glass-panel rounded-2xl flex flex-col overflow-hidden translate-x-[125%] opacity-0 pointer-events-none">
+    <!-- Cabeçalho do Painel -->
+    <div class="p-5 border-b border-cyanTech/20 flex items-start justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 mb-1.5">
+          <span id="panel-badge" class="px-2.5 py-0.5 rounded-md bg-royal text-white text-xs font-extrabold tracking-wider">01</span>
+          <span id="panel-subtitle" class="text-[11px] font-semibold uppercase tracking-widest text-cyanTech">TOPO DA TORRE</span>
+        </div>
+        <h2 id="panel-title" class="text-lg sm:text-xl font-extrabold text-white tracking-tight">ANTENA OMNI</h2>
+      </div>
+      <button id="btn-close-panel" aria-label="Fechar painel"
+        class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Conteúdo Dinâmico -->
+    <div id="panel-content" class="p-5 flex-1 overflow-y-auto custom-scroll space-y-3.5 text-sm text-slate-200 leading-relaxed">
+      <!-- Preenchido via JS -->
+    </div>
+
+    <!-- Navegação Anterior / Visão Geral / Próximo -->
+    <div class="p-3.5 bg-navy-950/75 border-t border-cyanTech/15 grid grid-cols-3 gap-2">
+      <button id="btn-prev"
+        class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-royal/35 border border-white/10 hover:border-cyanTech/40 text-xs font-semibold text-white flex items-center justify-center gap-1 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
+        Anterior
+      </button>
+      <button id="btn-overview-panel"
+        class="py-2.5 px-3 rounded-xl bg-royal/25 hover:bg-royal/55 border border-cyanTech/30 text-xs font-semibold text-cyanTech hover:text-white transition">
+        Visão Geral
+      </button>
+      <button id="btn-next"
+        class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-royal/35 border border-white/10 hover:border-cyanTech/40 text-xs font-semibold text-white flex items-center justify-center gap-1 transition">
+        Próximo
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Dock Inferior Flutuante -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
+    <div class="glass-pill rounded-2xl p-1.5 sm:p-2 flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
+      <!-- Botão Visão Geral -->
+      <button id="btn-overview-dock"
+        class="px-3 py-2 rounded-xl text-xs font-bold bg-royal text-white shadow-lg hover:bg-blue-500 transition whitespace-nowrap flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span class="hidden sm:inline">Visão Geral</span>
+      </button>
+
+      <div class="w-px h-6 bg-cyanTech/25 mx-0.5 shrink-0"></div>
+
+      <!-- Seletores 01 a 06 -->
+      <div id="dock-parts" class="flex items-center gap-1"></div>
+
+      <div class="w-px h-6 bg-cyanTech/25 mx-0.5 shrink-0"></div>
+
+      <!-- Toggles Compactos -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-toggle-shelter" title="Abrir/Fechar Abrigo Técnico"
+          class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-cyanTech" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+          </svg>
+          <span class="hidden lg:inline">Abrir Abrigo</span>
+        </button>
+
+        <button id="btn-toggle-rf" title="Mostrar/Ocultar Sinais RF"
+          class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-cyanTech/20 text-cyanTech border border-cyanTech/40 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+          </svg>
+          <span class="hidden lg:inline">Sinais RF</span>
+        </button>
+
+        <button id="btn-toggle-mood" title="Alternar Dia Claro / Fim de Tarde"
+          class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg id="icon-mood" class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <span id="label-mood" class="hidden lg:inline">Fim de Tarde</span>
+        </button>
+
+        <button id="btn-toggle-pins" title="Mostrar/Ocultar Pins 3D"
+          class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-cyanTech/20 text-cyanTech border border-cyanTech/40 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="hidden lg:inline">Pins 3D</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // DADOS DOS 6 COMPONENTES DA SBS (COM ENCAIXE REAL NA TORRE E ABRIGO)
+    // =========================================================================
+    const PARTS = [
+      {
+        id: '01',
+        short: 'Omni',
+        name: 'ANTENA OMNI',
+        subtitle: 'TOPO DA TORRE — IRRADIAÇÃO 360°',
+        pinPos: new THREE.Vector3(1.6, 31.2, 0.2),
+        camPos: new THREE.Vector3(7.5, 32.5, 8.5),
+        camTarget: new THREE.Vector3(0.4, 30.8, 0),
+        opensShelter: false,
+        description: 'Distribui sinal de rádio em 360 graus no plano horizontal. Responsável por irradiar e receber os sinais de rádio, assegurando a comunicação com outros terminais.',
+        encaixe: 'Fixada no topo da torre (06) por suportes afastadores e conectada via cabos coaxiais que descem pelo esteiramento até o Rádio / ERB BT (03).'
+      },
+      {
+        id: '02',
+        short: 'Rack',
+        name: 'RACK INTERNO',
+        subtitle: 'EQUIPAMENTOS DE SUPORTE — DENTRO DO ABRIGO',
+        pinPos: new THREE.Vector3(-8.2, 2.5, 0.6),
+        camPos: new THREE.Vector3(-8.0, 2.4, 6.2),
+        camTarget: new THREE.Vector3(-8.1, 1.75, 0.2),
+        opensShelter: true,
+        description: 'Estrutura interna 19" responsável pela alimentação elétrica protegida, interconexão de dados e autonomia energética da estação.',
+        subItems: [
+          { title: 'DISJUNTORES', text: 'Proteção elétrica.' },
+          { title: 'LINK', text: 'Conexão com a rede do sistema.' },
+          { title: 'BATERIA', text: 'Autonomia em caso de queda de energia.' }
+        ],
+        encaixe: 'Alojado no interior do Gabinete/Abrigo (04); protege eletricamente toda a estação, mantém a autonomia via baterias e interliga o Rádio Enlace (05) ao Rádio/ERB BT (03).'
+      },
+      {
+        id: '03',
+        short: 'ERB BT',
+        name: 'RÁDIO / ERB BT',
+        subtitle: 'MÓDULO DE TRANSMISSÃO E RECEPÇÃO — TELTRONIC',
+        pinPos: new THREE.Vector3(-5.8, 2.3, 0.6),
+        camPos: new THREE.Vector3(-5.2, 2.3, 5.6),
+        camTarget: new THREE.Vector3(-5.9, 1.65, 0.2),
+        opensShelter: true,
+        description: 'Responsável pela transmissão e recepção de sinais de rádio, garantindo a cobertura e conectividade da rede.',
+        encaixe: 'Instalado dentro do abrigo (04) ligado eletricamente ao Rack Interno (02) e conectado por cabos coaxiais de baixa perda que sobem pela torre (06) até a Antena Omni (01).'
+      },
+      {
+        id: '04',
+        short: 'Gabinete',
+        name: 'GABINETE INTERNO',
+        subtitle: 'ABRIGO TÉCNICO — BASE DA TORRE',
+        pinPos: new THREE.Vector3(-7.0, 3.6, 1.8),
+        camPos: new THREE.Vector3(-12.5, 4.6, 10.5),
+        camTarget: new THREE.Vector3(-6.8, 1.9, 0.4),
+        opensShelter: true,
+        description: 'Acomoda os principais equipamentos eletrônicos responsáveis pelo processamento, controle e distribuição dos sinais.',
+        encaixe: 'Instalado na base de concreto ao lado da torre (06), recebendo o esteiramento horizontal de cabos e protegendo o Rack Interno (02) e o Rádio / ERB BT (03) contra intempéries.'
+      },
+      {
+        id: '05',
+        short: 'Enlace',
+        name: 'RÁDIO ENLACE',
+        subtitle: 'TRANSMISSÃO DE ERB PARA ERB — TERÇO SUPERIOR',
+        pinPos: new THREE.Vector3(2.3, 24.4, 0.4),
+        camPos: new THREE.Vector3(8.5, 25.5, 9.2),
+        camTarget: new THREE.Vector3(1.5, 24.0, 0),
+        opensShelter: false,
+        description: 'Responsável por irradiar e receber os sinais de ERB para ERB, assegurando a comunicação com outras unidades.',
+        encaixe: 'Instalada no terço superior da torre (06) com visada limpa para a próxima estação; envia os dados de backhaul pelo esteiramento até o Link no Rack Interno (02).'
+      },
+      {
+        id: '06',
+        short: 'Torre',
+        name: 'TORRE DE TRANSMISSÃO',
+        subtitle: 'SUPORTE E ALTURA — ESTRUTURA AUTOPORTANTE',
+        pinPos: new THREE.Vector3(0, 14.5, 2.2),
+        camPos: new THREE.Vector3(22, 17, 26),
+        camTarget: new THREE.Vector3(0, 14, 0),
+        opensShelter: false,
+        description: 'Garante a altura necessária para cobertura de sinal em longas distâncias, maximizando o alcance e a qualidade da rede.',
+        encaixe: 'Base estrutural chumbada no bloco de concreto; sustenta o esteiramento vertical de cabos e dá altura às antenas Omni (01) e Rádio Enlace (05).'
+      }
+    ];
+
+    // =========================================================================
+    // ESTADO GLOBAL
+    // =========================================================================
+    let scene, camera, renderer, controls, raycaster, pointer;
+    let activePartIndex = -1;
+    let hoveredPartIndex = -1;
+    let shelterOpen = false;
+    let manualShelterPin = false;
+    let showRF = true;
+    let showPins = true;
+    let isSunset = false;
+
+    const clickableMeshes = [];
+    const pinElements = [];
+    const omniRings = [];
+    const enlacePulses = [];
+    const blinkingLEDs = [];
+    const cloudGroups = [];
+    let grassInstancedMesh = null;
+    let grassBaseMatrices = [];
+    let grassCount = 0;
+
+    // Referências para animação do Abrigo (Cutaway)
+    let shelterFrontWall, shelterRoofCut, shelterDoorGroup, shelterInteriorLight;
+    // Referências de iluminação e céu para transição Dia / Fim de Tarde
+    let skyUniforms, sunLight, hemiLight, ambientLight, sunMesh, fogObj;
+
+    const OVERVIEW_CAM = new THREE.Vector3(24, 15.5, 31);
+    const OVERVIEW_TARGET = new THREE.Vector3(-1.5, 11.5, 0);
+
+    // =========================================================================
+    // FUNÇÃO DE ALTURA DO TERRENO (PLATÔ PLANO NO CENTRO + COLINAS SUAVES)
+    // =========================================================================
+    function getTerrainHeight(x, z) {
+      const dist = Math.hypot(x, z);
+      // Platô plano para o terreno cercado da estação (raio ~17)
+      const flatFactor = THREE.MathUtils.smoothstep(dist, 16, 38);
+      const h1 = Math.sin(x * 0.028) * Math.cos(z * 0.026) * 6.5;
+      const h2 = Math.sin(x * 0.065 + 1.2) * Math.sin(z * 0.055 + 0.7) * 2.4;
+      const h3 = Math.cos((x + z) * 0.018) * 3.8;
+      // Colina especial no horizonte leste (+X) para a torre ERB remota
+      const remoteDist = Math.hypot(x - 135, z - 12);
+      const remoteHill = Math.max(0, 1 - remoteDist / 45) * 14.0;
+      return (h1 + h2 + h3) * flatFactor + remoteHill;
+    }
+
+    // =========================================================================
+    // TEXTURAS PROCEDURAIS (CANVAS 2D)
+    // =========================================================================
+    function createTeltronicTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 640;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 512, 640);
+      g.addColorStop(0, '#e2e8f0');
+      g.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 640);
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(18, 18, 476, 604);
+
+      // Badge Teltronic
+      ctx.save();
+      ctx.translate(185, 495);
+      const ig = ctx.createLinearGradient(0, 0, 72, 72);
+      ig.addColorStop(0, '#38bdf8');
+      ig.addColorStop(1, '#0284c7');
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.ellipse(36, 36, 34, 24, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(36, 36, 11, -0.8, 0.8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(36, 36, 19, -0.7, 0.7); ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 46px Inter, sans-serif';
+      ctx.fillText('teltronic', 80, 50);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createCorrugatedTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      for (let x = 0; x < 256; x += 16) {
+        const g = ctx.createLinearGradient(x, 0, x + 16, 0);
+        g.addColorStop(0, '#8d9174');
+        g.addColorStop(0.45, '#b1b596');
+        g.addColorStop(0.55, '#a4a889');
+        g.addColorStop(1, '#797d62');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, 16, 256);
+      }
+      // Leve desgaste na base
+      const dirt = ctx.createLinearGradient(0, 180, 0, 256);
+      dirt.addColorStop(0, 'rgba(65, 58, 42, 0)');
+      dirt.addColorStop(1, 'rgba(65, 58, 42, 0.32)');
+      ctx.fillStyle = dirt;
+      ctx.fillRect(0, 180, 256, 76);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1);
+      return tex;
+    }
+
+    function createGravelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#9aa1a8';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const v = 115 + Math.floor(Math.random() * 70);
+        ctx.fillStyle = `rgb(${v},${v},${v - 4})`;
+        ctx.fillRect(x, y, 2 + Math.random() * 2.5, 2 + Math.random() * 2.5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(10, 10);
+      return tex;
+    }
+
+    function createChainLinkTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.strokeStyle = 'rgba(205, 215, 226, 0.72)';
+      ctx.lineWidth = 2.2;
+      for (let i = -128; i < 256; i += 16) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i + 128, 0); ctx.lineTo(i, 128); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(12, 2);
+      return tex;
+    }
+
+    // =========================================================================
+    // MATERIAIS PBR
+    // =========================================================================
+    const MATS = {
+      towerOrange: new THREE.MeshStandardMaterial({ color: 0xd96b27, metalness: 0.35, roughness: 0.45 }),
+      towerWhite: new THREE.MeshStandardMaterial({ color: 0xeef2f5, metalness: 0.28, roughness: 0.4 }),
+      galvanized: new THREE.MeshStandardMaterial({ color: 0x9aa6b4, metalness: 0.72, roughness: 0.35 }),
+      darkSteel: new THREE.MeshStandardMaterial({ color: 0x222c3a, metalness: 0.65, roughness: 0.42 }),
+      blackCable: new THREE.MeshStandardMaterial({ color: 0x11161f, metalness: 0.15, roughness: 0.75 }),
+      concrete: new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.05, roughness: 0.92 }),
+      whiteFiberglass: new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.1, roughness: 0.25 }),
+      cabinetGray: new THREE.MeshStandardMaterial({ color: 0xd2dae3, metalness: 0.35, roughness: 0.38 }),
+      shelterInner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.15, roughness: 0.6 }),
+      batteryBody: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.2, roughness: 0.55 }),
+      batteryTop: new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.1, roughness: 0.45 }),
+      breakerBlue: new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.15, roughness: 0.4 }),
+      redWire: new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.2, roughness: 0.5 }),
+      blueWire: new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.2, roughness: 0.5 }),
+      woodPole: new THREE.MeshStandardMaterial({ color: 0x6b533b, roughness: 0.9, metalness: 0.05 })
+    };
+
+    function createStrut(p1, p2, r, mat) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), mat);
+      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function createCable(points, r, mat, segs = 20) {
+      const curve = new THREE.CatmullRomCurve3(points);
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, r, 7, false), mat);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    function registerClickable(group, partIndex) {
+      group.traverse(child => {
+        if (child.isMesh) {
+          child.userData.partIndex = partIndex;
+          clickableMeshes.push(child);
+        }
+      });
+    }
+
+    // =========================================================================
+    // AMBIENTE: CÉU GLSL, NUVENS, TERRENO RURAL, CERCA, ÁRVORES E GRAMA
+    // =========================================================================
+    function buildSkyAndAtmosphere() {
+      skyUniforms = {
+        topColor: { value: new THREE.Color(0x1f6feb) },
+        bottomColor: { value: new THREE.Color(0xc5e4ff) },
+        sunColor: { value: new THREE.Color(0xfffbeb) },
+        sunDir: { value: new THREE.Vector3(0.55, 0.62, 0.45).normalize() }
+      };
+
+      const skyGeo = new THREE.SphereGeometry(260, 32, 20);
+      const skyMat = new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `
+          varying vec3 vWorldPosition;
+          void main() {
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 bottomColor;
+          uniform vec3 sunColor;
+          uniform vec3 sunDir;
+          varying vec3 vWorldPosition;
+          void main() {
+            vec3 dir = normalize(vWorldPosition);
+            float h = clamp(dir.y * 0.85 + 0.15, 0.0, 1.0);
+            vec3 col = mix(bottomColor, topColor, pow(h, 0.65));
+            float sunAmt = max(dot(dir, normalize(sunDir)), 0.0);
+            col += sunColor * pow(sunAmt, 36.0) * 0.55;
+            col += sunColor * pow(sunAmt, 240.0) * 0.9;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // Nuvens estilizadas suaves derivando lentamente
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.88
+      });
+      for (let i = 0; i < 16; i++) {
+        const cg = new THREE.Group();
+        const puffs = 3 + Math.floor(Math.random() * 4);
+        for (let p = 0; p < puffs; p++) {
+          const rad = 4.5 + Math.random() * 5.5;
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 10), cloudMat);
+          puff.position.set((p - puffs / 2) * 5.5, Math.random() * 2.2, (Math.random() - 0.5) * 4);
+          puff.scale.set(1.4, 0.55, 1.0);
+          cg.add(puff);
+        }
+        cg.position.set(
+          (Math.random() - 0.5) * 260,
+          55 + Math.random() * 28,
+          (Math.random() - 0.5) * 240
+        );
+        cg.userData.speed = 0.35 + Math.random() * 0.45;
+        scene.add(cg);
+        cloudGroups.push(cg);
+      }
+    }
+
+    function buildTerrainAndCompound() {
+      // Terreno rural 350x350 com cores por vértice (pasto, cerrado e estrada de terra)
+      const size = 350;
+      const segs = 128;
+      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+
+      const pos = geo.attributes.position;
+      const colors = [];
+      const colGrass = new THREE.Color(0x4b7f36);
+      const colCerrado = new THREE.Color(0x6d7d3a);
+      const colDirt = new THREE.Color(0x9c7b56);
+      const tmpCol = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        const y = getTerrainHeight(x, z);
+        pos.setY(i, y);
+
+        // Estrada de terra saindo do portão (+Z) rumo ao horizonte
+        const roadCenterX = Math.sin(z * 0.035) * 8.0 - 2.0;
+        const distToRoad = Math.abs(x - roadCenterX);
+        const isRoad = z > 11 && distToRoad < 3.4;
+
+        const noiseMix = 0.5 + 0.5 * Math.sin(x * 0.09) * Math.cos(z * 0.09);
+        tmpCol.copy(colGrass).lerp(colCerrado, noiseMix * 0.65);
+
+        if (isRoad) {
+          const roadBlend = 1 - THREE.MathUtils.smoothstep(distToRoad, 1.8, 3.4);
+          tmpCol.lerp(colDirt, roadBlend * 0.88);
+        }
+        colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.94, metalness: 0.02
+      }));
+      terrain.receiveShadow = true;
+      scene.add(terrain);
+
+      // Pátio de brita dentro do cercado
+      const gravel = new THREE.Mesh(
+        new THREE.BoxGeometry(24, 0.14, 18),
+        new THREE.MeshStandardMaterial({ map: createGravelTexture(), roughness: 0.95 })
+      );
+      gravel.position.set(-2.5, 0.07, 0);
+      gravel.receiveShadow = true;
+      scene.add(gravel);
+
+      // Cerca de alambrado (perímetro) com postes e portão duplo frontal
+      const fenceGroup = new THREE.Group();
+      const fenceMat = new THREE.MeshStandardMaterial({
+        map: createChainLinkTexture(), transparent: true, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6
+      });
+      const fxMin = -14.5, fxMax = 9.5, fzMin = -9, fzMax = 9;
+      const fenceH = 2.4;
+
+      const addFenceSegment = (x1, z1, x2, z2) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const midX = (x1 + x2) / 2, midZ = (z1 + z2) / 2;
+        const angle = Math.atan2(z2 - z1, x2 - x1);
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(len, fenceH), fenceMat);
+        panel.position.set(midX, fenceH / 2 + 0.1, midZ);
+        panel.rotation.y = -angle;
+        fenceGroup.add(panel);
+
+        const steps = Math.max(2, Math.round(len / 3.5));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, fenceH + 0.25, 8), MATS.galvanized);
+          post.position.set(THREE.MathUtils.lerp(x1, x2, t), (fenceH + 0.25) / 2, THREE.MathUtils.lerp(z1, z2, t));
+          post.castShadow = true;
+          fenceGroup.add(post);
+        }
+      };
+
+      addFenceSegment(fxMin, fzMin, fxMax, fzMin); // Fundo
+      addFenceSegment(fxMin, fzMin, fxMin, fzMax); // Esquerda
+      addFenceSegment(fxMax, fzMin, fxMax, fzMax); // Direita
+      // Frente com abertura para portão (-4 a 0)
+      addFenceSegment(fxMin, fzMax, -4.5, fzMax);
+      addFenceSegment(0.5, fzMax, fxMax, fzMax);
+
+      // Portão duplo levemente entreaberto
+      const gateL = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 0.06), fenceMat);
+      gateL.position.set(-3.3, 1.2, fzMax + 0.35);
+      gateL.rotation.y = -0.25;
+      fenceGroup.add(gateL);
+      const gateR = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 0.06), fenceMat);
+      gateR.position.set(-0.7, 1.2, fzMax + 0.35);
+      gateR.rotation.y = 0.25;
+      fenceGroup.add(gateR);
+
+      scene.add(fenceGroup);
+
+      // Postes de energia elétrica trazendo fiação aérea até o abrigo
+      const polePositions = [
+        new THREE.Vector3(-18, 0, 14),
+        new THREE.Vector3(-34, 0, 26),
+        new THREE.Vector3(-54, 0, 42)
+      ];
+      let prevTop = new THREE.Vector3(-10.2, 3.3, 1.6);
+      polePositions.forEach(p => {
+        const py = getTerrainHeight(p.x, p.z);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 8.5, 8), MATS.woodPole);
+        pole.position.set(p.x, py + 4.25, p.z);
+        pole.castShadow = true;
+        scene.add(pole);
+
+        const crossArm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), MATS.woodPole);
+        crossArm.position.set(p.x, py + 7.9, p.z);
+        scene.add(crossArm);
+
+        const topPt = new THREE.Vector3(p.x, py + 7.9, p.z);
+        const mid = prevTop.clone().lerp(topPt, 0.5);
+        mid.y -= 0.9; // Catenária
+        scene.add(createCable([prevTop, mid, topPt], 0.025, MATS.blackCable, 12));
+        prevTop = topPt;
+      });
+    }
+
+    function buildVegetationAndRemoteTower() {
+      // Grama com InstancedMesh (leve e com balanço de vento)
+      grassCount = 950;
+      const bladeGeo = new THREE.ConeGeometry(0.14, 0.72, 4);
+      bladeGeo.translate(0, 0.36, 0);
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0x5c963b, roughness: 0.85 });
+      grassInstancedMesh = new THREE.InstancedMesh(bladeGeo, bladeMat, grassCount);
+      const dummy = new THREE.Object3D();
+
+      for (let i = 0; i < grassCount; i++) {
+        let x, z;
+        // Concentrar grama fora do pátio de brita
+        do {
+          x = (Math.random() - 0.5) * 110;
+          z = (Math.random() - 0.5) * 110;
+        } while (x > -14.2 && x < 9.2 && z > -8.7 && z < 8.7);
+
+        const y = getTerrainHeight(x, z);
+        dummy.position.set(x, y - 0.04, z);
+        dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+        const sc = 0.7 + Math.random() * 1.1;
+        dummy.scale.set(sc, sc * (0.8 + Math.random() * 0.7), sc);
+        dummy.updateMatrix();
+        grassInstancedMesh.setMatrixAt(i, dummy.matrix);
+        grassBaseMatrices.push({ x, y: y - 0.04, z, ry: dummy.rotation.y, sx: dummy.scale.x, sy: dummy.scale.y, sz: dummy.scale.z, phase: Math.random() * Math.PI * 2 });
+      }
+      grassInstancedMesh.receiveShadow = true;
+      scene.add(grassInstancedMesh);
+
+      // Bosques de árvores tropicais / cerrado espalhadas ao redor do campo
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c432c, roughness: 0.95 });
+      const foliageMats = [
+        new THREE.MeshStandardMaterial({ color: 0x2f6b2e, roughness: 0.85 }),
+        new THREE.MeshStandardMaterial({ color: 0x3f7d32, roughness: 0.85 }),
+        new THREE.MeshStandardMaterial({ color: 0x4c8734, roughness: 0.85 })
+      ];
+
+      for (let i = 0; i < 65; i++) {
+        let x, z;
+        do {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 22 + Math.random() * 115;
+          x = Math.cos(ang) * rad;
+          z = Math.sin(ang) * rad;
+        } while (z > 10 && Math.abs(x - (Math.sin(z * 0.035) * 8 - 2)) < 6.5);
+
+        const y = getTerrainHeight(x, z);
+        const tree = new THREE.Group();
+        const h = 3.2 + Math.random() * 3.8;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, h, 7), trunkMat);
+        trunk.position.y = h / 2;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        const fMat = foliageMats[i % foliageMats.length];
+        for (let c = 0; c < 3; c++) {
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 + Math.random() * 1.1, 1), fMat);
+          crown.position.set((Math.random() - 0.5) * 1.4, h + 0.5 + c * 0.7, (Math.random() - 0.5) * 1.4);
+          crown.scale.set(1.2, 0.85, 1.2);
+          crown.castShadow = true;
+          tree.add(crown);
+        }
+        tree.position.set(x, y - 0.1, z);
+        scene.add(tree);
+      }
+
+      // Torre ERB secundária distante na colina (+X = 135, Z = 12) para destino do Rádio Enlace (05)
+      const rx = 135, rz = 12;
+      const ry = getTerrainHeight(rx, rz);
+      const remoteTower = new THREE.Group();
+      remoteTower.position.set(rx, ry, rz);
+
+      const rtMat = new THREE.MeshStandardMaterial({ color: 0xc25922, roughness: 0.6 });
+      const rtBody = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 2.2, 26, 4, 1, true), new THREE.MeshBasicMaterial({ color: 0x9ca3af, wireframe: true }));
+      rtBody.position.y = 13;
+      remoteTower.add(rtBody);
+
+      const rtBeacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xff1e1e, emissive: 0xff1e1e, emissiveIntensity: 2.5 })
+      );
+      rtBeacon.position.y = 26.4;
+      remoteTower.add(rtBeacon);
+      blinkingLEDs.push({ mesh: rtBeacon, speed: 2.0, phase: 1.4 });
+      scene.add(remoteTower);
+    }
+
+    // =========================================================================
+    // MONTAGEM UNIFICADA DOS 6 EQUIPAMENTOS DA SBS
+    // =========================================================================
+
+    // [06] TORRE DE TRANSMISSÃO (32u, 4 pernas laranja/branco, esteiramento vertical, plataformas)
+    function buildTower06() {
+      const g = new THREE.Group();
+
+      // Base de concreto elevada + 4 sapatas
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.55, 6.8), MATS.concrete);
+      slab.position.y = 0.275;
+      slab.castShadow = true; slab.receiveShadow = true;
+      g.add(slab);
+
+      const totalH = 31.5;
+      const tiers = 10;
+      const baseHalf = 2.35;
+      const topHalf = 0.58;
+
+      const getCorners = (t) => {
+        const half = THREE.MathUtils.lerp(baseHalf, topHalf, Math.pow(t, 0.88));
+        const y = 0.55 + t * totalH;
+        return [
+          new THREE.Vector3(-half, y, -half),
+          new THREE.Vector3(half, y, -half),
+          new THREE.Vector3(half, y, half),
+          new THREE.Vector3(-half, y, half)
+        ];
+      };
+
+      // Sapatas de concreto nos 4 cantos
+      getCorners(0).forEach(c => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 0.85), MATS.concrete);
+        foot.position.set(c.x, 0.65, c.z);
+        g.add(foot);
+      });
+
+      // Segmentos treliçados alternando Laranja Terracota e Branco Off-White
+      for (let s = 0; s < tiers; s++) {
+        const t0 = s / tiers;
+        const t1 = (s + 1) / tiers;
+        const c0 = getCorners(t0);
+        const c1 = getCorners(t1);
+        const mat = s % 2 === 0 ? MATS.towerOrange : MATS.towerWhite;
+
+        for (let i = 0; i < 4; i++) {
+          const next = (i + 1) % 4;
+          // Montantes principais
+          g.add(createStrut(c0[i], c1[i], 0.085 - t0 * 0.03, mat));
+          // Travessas horizontais
+          g.add(createStrut(c1[i], c1[next], 0.045, mat));
+          // Contraventamento em X
+          g.add(createStrut(c0[i], c1[next], 0.036, mat));
+          g.add(createStrut(c0[next], c1[i], 0.036, mat));
+        }
+
+        // Plataformas de descanso metálicas nos níveis 3, 6 e 9
+        if (s === 3 || s === 6 || s === 9) {
+          const half = THREE.MathUtils.lerp(baseHalf, topHalf, Math.pow(t1, 0.88));
+          const py = 0.55 + t1 * totalH;
+          const plat = new THREE.Mesh(new THREE.BoxGeometry(half * 2.05, 0.09, half * 2.05), MATS.galvanized);
+          plat.position.y = py;
+          plat.castShadow = true;
+          g.add(plat);
+        }
+      }
+
+      // Esteiramento Vertical Central (escada de cabos + feixe grosso de cabos coaxiais pretos)
+      const ladderX = -0.25;
+      g.add(createStrut(new THREE.Vector3(ladderX, 0.55, -0.28), new THREE.Vector3(ladderX, totalH + 0.2, -0.28), 0.03, MATS.darkSteel));
+      g.add(createStrut(new THREE.Vector3(ladderX, 0.55, 0.28), new THREE.Vector3(ladderX, totalH + 0.2, 0.28), 0.03, MATS.darkSteel));
+
+      // Feixe de cabos coaxiais RF subindo do chão até o topo
+      for (let c = -2; c <= 2; c++) {
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, totalH - 1.2, 8), MATS.blackCable);
+        cable.position.set(ladderX - 0.06, totalH / 2 + 1.0, c * 0.095);
+        g.add(cable);
+      }
+
+      // Escada marinheiro de manutenção
+      const maintX = 0.35;
+      g.add(createStrut(new THREE.Vector3(maintX, 0.55, -0.22), new THREE.Vector3(maintX, totalH + 0.2, -0.22), 0.025, MATS.galvanized));
+      g.add(createStrut(new THREE.Vector3(maintX, 0.55, 0.22), new THREE.Vector3(maintX, totalH + 0.2, 0.22), 0.025, MATS.galvanized));
+
+      // Para-raios e Luz Balizadora Aeronáutica no ápice
+      const apexY = 0.55 + totalH;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.045, 2.2, 8), MATS.galvanized);
+      rod.position.y = apexY + 1.1;
+      g.add(rod);
+
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff1e1e, emissive: 0xff1e1e, emissiveIntensity: 2.8 })
+      );
+      beacon.position.y = apexY + 2.25;
+      g.add(beacon);
+      blinkingLEDs.push({ mesh: beacon, speed: 2.4, phase: 0 });
+
+      registerClickable(g, 5); // Índice 5 = 06 Torre
+      scene.add(g);
+    }
+
+    // [01] ANTENA OMNI (Fixada no topo da torre com afastadores e ondas 360°)
+    function buildAntenaOmni01() {
+      const g = new THREE.Group();
+      const topY = 30.2;
+
+      // Suportes afastadores galvanizados (direita e esquerda)
+      [1, -1].forEach(side => {
+        g.add(createStrut(new THREE.Vector3(side * 0.55, topY, 0), new THREE.Vector3(side * 1.65, topY, 0), 0.035, MATS.galvanized));
+        g.add(createStrut(new THREE.Vector3(side * 0.55, topY + 0.9, 0), new THREE.Vector3(side * 1.65, topY + 0.9, 0), 0.035, MATS.galvanized));
+
+        // Antena Omni colinear branca de fibra de vidro
+        const omni = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 3.6, 12), MATS.whiteFiberglass);
+        omni.position.set(side * 1.65, topY + 1.4, 0);
+        omni.castShadow = true;
+        g.add(omni);
+
+        // Cabo jumper coaxial curvado até o esteiramento central
+        g.add(createCable([
+          new THREE.Vector3(side * 1.65, topY - 0.35, 0),
+          new THREE.Vector3(side * 1.1, topY - 0.75, 0.15),
+          new THREE.Vector3(-0.25, topY - 0.9, 0.1)
+        ], 0.035, MATS.blackCable, 12));
+      });
+
+      // Anéis animados de irradiação 360° no plano horizontal
+      for (let i = 0; i < 3; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.4, 0.055, 10, 48),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, topY + 1.6, 0);
+        g.add(ring);
+        omniRings.push({ mesh: ring, phase: i * (Math.PI * 2 / 3) });
+      }
+
+      registerClickable(g, 0); // Índice 0 = 01 Omni
+      scene.add(g);
+    }
+
+    // [05] RÁDIO ENLACE (Terço superior + feixe micro-ondas até a torre remota)
+    function buildRadioEnlace05() {
+      const g = new THREE.Group();
+      const mountY = 24.0;
+
+      // Suporte tubular lateral voltado para a torre remota (+X)
+      g.add(createStrut(new THREE.Vector3(0.85, mountY, 0), new THREE.Vector3(1.85, mountY, 0), 0.065, MATS.galvanized));
+      g.add(createStrut(new THREE.Vector3(0.85, mountY - 0.8, 0), new THREE.Vector3(1.65, mountY, 0), 0.04, MATS.galvanized));
+
+      // Antena Parabólica de Micro-ondas
+      const dishGroup = new THREE.Group();
+      dishGroup.position.set(1.95, mountY, 0);
+      dishGroup.rotation.z = -Math.PI / 2; // Aponta para +X
+      dishGroup.rotation.y = -0.09;        // Alinhada com a torre remota (135, 12)
+
+      const pts = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = i / 14;
+        pts.push(new THREE.Vector2(t * 1.15, t * t * 0.42));
+      }
+      const dish = new THREE.Mesh(
+        new THREE.LatheGeometry(pts, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.25, roughness: 0.3, side: THREE.DoubleSide })
+      );
+      dish.castShadow = true;
+      dishGroup.add(dish);
+
+      // Feed horn central e ODU traseira
+      const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.68, 12), MATS.whiteFiberglass);
+      feed.position.y = 0.35;
+      dishGroup.add(feed);
+      const odu = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.28, 16), MATS.darkSteel);
+      odu.position.y = -0.14;
+      dishGroup.add(odu);
+      g.add(dishGroup);
+
+      // Antena secundária setorial oposta para realismo de torre real
+      const sector = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.85, 0.48), MATS.whiteFiberglass);
+      sector.position.set(-1.55, mountY + 0.3, 0.4);
+      g.add(sector);
+      g.add(createStrut(new THREE.Vector3(-0.85, mountY + 0.3, 0.4), new THREE.Vector3(-1.45, mountY + 0.3, 0.4), 0.04, MATS.galvanized));
+
+      // Cabo do Enlace até o esteiramento central
+      g.add(createCable([
+        new THREE.Vector3(1.8, mountY - 0.15, 0),
+        new THREE.Vector3(0.9, mountY - 0.55, 0.25),
+        new THREE.Vector3(-0.25, mountY - 0.85, 0.15)
+      ], 0.04, MATS.blackCable, 12));
+
+      // Feixe direcional animado ligando o Rádio Enlace à torre remota no horizonte
+      const startPt = new THREE.Vector3(2.55, mountY, 0.05);
+      const endPt = new THREE.Vector3(135, getTerrainHeight(135, 12) + 23.5, 12);
+      const beamDir = new THREE.Vector3().subVectors(endPt, startPt);
+      const beamLen = beamDir.length();
+
+      const beamCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.32, beamLen, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      );
+      beamCore.position.copy(startPt).add(endPt).multiplyScalar(0.5);
+      beamCore.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamDir.clone().normalize());
+      g.add(beamCore);
+      enlacePulses.push({ mesh: beamCore, type: 'beam' });
+
+      // Pulsos de dados viajando pelo feixe
+      for (let i = 0; i < 6; i++) {
+        const pulse = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.9 })
+        );
+        g.add(pulse);
+        enlacePulses.push({ mesh: pulse, type: 'pulse', start: startPt, end: endPt, offset: i / 6 });
+      }
+
+      registerClickable(g, 4); // Índice 4 = 05 Rádio Enlace
+      scene.add(g);
+    }
+
+    // ESTEIRAMENTO HORIZONTAL (Ponte de Cabos conectando a Torre 06 ao Abrigo 04)
+    function buildCableBridge() {
+      const g = new THREE.Group();
+      const yBridge = 2.65;
+
+      // Suportes verticais da ponte
+      [-2.1, -3.5].forEach(x => {
+        g.add(createStrut(new THREE.Vector3(x, 0.1, -0.4), new THREE.Vector3(x, yBridge, -0.4), 0.045, MATS.galvanized));
+        g.add(createStrut(new THREE.Vector3(x, 0.1, 0.4), new THREE.Vector3(x, yBridge, 0.4), 0.045, MATS.galvanized));
+      });
+
+      // Trilhos horizontais da esteira
+      g.add(createStrut(new THREE.Vector3(-0.3, yBridge, -0.4), new THREE.Vector3(-4.5, yBridge, -0.4), 0.045, MATS.galvanized));
+      g.add(createStrut(new THREE.Vector3(-0.3, yBridge, 0.4), new THREE.Vector3(-4.5, yBridge, 0.4), 0.045, MATS.galvanized));
+
+      // Feixe de cabos coaxiais curvando suavemente da torre para dentro do abrigo
+      for (let i = -2; i <= 2; i++) {
+        const zOff = i * 0.12;
+        g.add(createCable([
+          new THREE.Vector3(-0.3, 4.2, zOff),
+          new THREE.Vector3(-0.6, 2.85, zOff),
+          new THREE.Vector3(-2.5, 2.75, zOff),
+          new THREE.Vector3(-4.55, 2.72, zOff)
+        ], 0.048, MATS.blackCable, 18));
+      }
+
+      scene.add(g);
+    }
+
+    // [04] GABINETE INTERNO / ABRIGO TÉCNICO + [02] RACK INTERNO + [03] RÁDIO ERB BT
+    function buildShelterAndInternals() {
+      const shelterX = -7.2;
+      const shelterW = 5.4, shelterH = 3.1, shelterD = 3.2;
+      const corrMat = new THREE.MeshStandardMaterial({
+        map: createCorrugatedTexture(), roughness: 0.65, metalness: 0.35
+      });
+
+      // Grupo [04] Gabinete / Abrigo Técnico
+      const g04 = new THREE.Group();
+      g04.position.set(shelterX, 0.45, 0);
+
+      // Base de concreto sob o abrigo
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(shelterW + 0.6, 0.45, shelterD + 0.6), MATS.concrete);
+      pad.position.y = -0.225;
+      pad.receiveShadow = true; pad.castShadow = true;
+      g04.add(pad);
+
+      // Piso, parede traseira, laterais e teto
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(shelterW, 0.12, shelterD), MATS.darkSteel);
+      floor.position.y = 0.06;
+      g04.add(floor);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(shelterW, shelterH, 0.14), corrMat);
+      backWall.position.set(0, shelterH / 2, -shelterD / 2);
+      backWall.castShadow = true; backWall.receiveShadow = true;
+      g04.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, shelterH, shelterD), corrMat);
+      leftWall.position.set(-shelterW / 2, shelterH / 2, 0);
+      leftWall.castShadow = true;
+      g04.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, shelterH, shelterD), corrMat);
+      rightWall.position.set(shelterW / 2, shelterH / 2, 0);
+      rightWall.castShadow = true;
+      g04.add(rightWall);
+
+      // Passagem de guia de onda (Waveguide Port) na lateral voltada para a torre
+      const wgPort = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.95), MATS.darkSteel);
+      wgPort.position.set(shelterW / 2 + 0.06, 2.25, 0);
+      g04.add(wgPort);
+
+      // Condensadora de Ar-Condicionado Split na lateral esquerda
+      const acUnit = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.78, 0.92), MATS.cabinetGray);
+      acUnit.position.set(-shelterW / 2 - 0.28, 1.55, 0.4);
+      acUnit.castShadow = true;
+      g04.add(acUnit);
+
+      // Degrau de concreto na entrada
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 0.65), MATS.concrete);
+      step.position.set(0, -0.1, shelterD / 2 + 0.42);
+      g04.add(step);
+
+      // Parede frontal + Porta gradeada (Grupo Cutaway animado via GSAP)
+      shelterFrontWall = new THREE.Group();
+      const frontMat = corrMat.clone();
+      frontMat.transparent = true;
+      const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(shelterW, shelterH, 0.14), frontMat);
+      frontPanel.position.set(0, shelterH / 2, shelterD / 2);
+      frontPanel.castShadow = true;
+      shelterFrontWall.add(frontPanel);
+
+      // Porta metálica com grade de segurança (fiel à foto de referência)
+      shelterDoorGroup = new THREE.Group();
+      shelterDoorGroup.position.set(-0.55, 0.15, shelterD / 2 + 0.08);
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.35, 0.06), MATS.galvanized);
+      doorFrame.position.set(0.57, 1.17, 0);
+      shelterDoorGroup.add(doorFrame);
+      for (let b = 0; b < 6; b++) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.25, 6), MATS.darkSteel);
+        bar.position.set(0.15 + b * 0.17, 1.17, 0.04);
+        shelterDoorGroup.add(bar);
+      }
+      shelterFrontWall.add(shelterDoorGroup);
+      g04.add(shelterFrontWall);
+
+      // Teto (também suavemente ocultável no modo cutaway)
+      const roofMat = corrMat.clone();
+      roofMat.transparent = true;
+      shelterRoofCut = new THREE.Mesh(new THREE.BoxGeometry(shelterW + 0.18, 0.14, shelterD + 0.18), roofMat);
+      shelterRoofCut.position.set(0, shelterH + 0.05, 0);
+      shelterRoofCut.castShadow = true;
+      g04.add(shelterRoofCut);
+
+      // Gabinete outdoor metálico cinza-claro adjacente ao lado da torre (fiel à referência)
+      const outdoorCab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.05, 0.85), MATS.cabinetGray);
+      outdoorCab.position.set(shelterW / 2 + 1.05, 1.02, -1.65);
+      outdoorCab.castShadow = true;
+      g04.add(outdoorCab);
+
+      // Luz técnica interna do abrigo
+      shelterInteriorLight = new THREE.PointLight(0xe0f2fe, 1.8, 8.5);
+      shelterInteriorLight.position.set(0, 2.65, 0.2);
+      g04.add(shelterInteriorLight);
+
+      registerClickable(g04, 3); // Índice 3 = 04 Gabinete Interno
+      scene.add(g04);
+
+      // -----------------------------------------------------------------------
+      // [02] RACK INTERNO (Dentro do Abrigo, à esquerda)
+      // -----------------------------------------------------------------------
+      const g02 = new THREE.Group();
+      g02.position.set(shelterX - 1.1, 0.57, -0.35);
+
+      const rackBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.25, 0.85), MATS.darkSteel);
+      rackBody.position.y = 1.125;
+      g02.add(rackBody);
+
+      // Topo: DISJUNTORES (Caixa branca + trilho DIN + disjuntores azuis)
+      const breakerBox = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.55, 0.12), MATS.whiteFiberglass);
+      breakerBox.position.set(0, 1.88, 0.42);
+      g02.add(breakerBox);
+      for (let i = 0; i < 7; i++) {
+        const br = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.08), MATS.breakerBlue);
+        br.position.set(-0.42 + i * 0.14, 1.88, 0.49);
+        g02.add(br);
+      }
+
+      // Meio: LINK (Switch/roteador com LEDs piscantes verdes/ciano)
+      const linkUnit = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.36, 0.65), MATS.galvanized);
+      linkUnit.position.set(0, 1.32, 0.15);
+      g02.add(linkUnit);
+      [0x22c55e, 0x22c55e, 0x38bdf8, 0x38bdf8].forEach((col, i) => {
+        const led = new THREE.Mesh(
+          new THREE.SphereGeometry(0.026, 8, 8),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.0 })
+        );
+        led.position.set(-0.42 + i * 0.12, 1.35, 0.48);
+        g02.add(led);
+        blinkingLEDs.push({ mesh: led, speed: 3 + i * 1.2, phase: i });
+      });
+
+      // Base: BATERIA (Banco de baterias estacionárias em série com barramentos)
+      [-0.32, 0.32].forEach(bx => {
+        const bat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.64), MATS.batteryBody);
+        bat.position.set(bx, 0.42, 0.12);
+        g02.add(bat);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.66), MATS.batteryTop);
+        top.position.set(bx, 0.76, 0.12);
+        g02.add(top);
+      });
+      g02.add(createCable([
+        new THREE.Vector3(-0.32, 0.82, 0.32),
+        new THREE.Vector3(0, 0.92, 0.38),
+        new THREE.Vector3(0.32, 0.82, 0.32)
+      ], 0.025, MATS.redWire, 10));
+
+      registerClickable(g02, 1); // Índice 1 = 02 Rack Interno
+      scene.add(g02);
+
+      // -----------------------------------------------------------------------
+      // [03] RÁDIO / ERB BT (Teltronic, dentro do abrigo sob o guia de onda)
+      // -----------------------------------------------------------------------
+      const g03 = new THREE.Group();
+      g03.position.set(shelterX + 1.25, 0.57, -0.3);
+
+      const frontTex = createTeltronicTexture();
+      const erbMats = [
+        MATS.cabinetGray, MATS.cabinetGray, MATS.cabinetGray, MATS.darkSteel,
+        new THREE.MeshStandardMaterial({ map: frontTex, metalness: 0.3, roughness: 0.35 }),
+        MATS.cabinetGray
+      ];
+      const erbBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.65, 0.72), erbMats);
+      erbBody.position.y = 1.05;
+      erbBody.castShadow = true;
+      g03.add(erbBody);
+
+      // Aletas laterais dissipadoras
+      for (let i = 0; i < 6; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.45, 0.04), MATS.darkSteel);
+        fin.position.set(-0.61, 1.05, -0.25 + i * 0.1);
+        g03.add(fin);
+      }
+
+      // Cabos coaxiais saindo da base do ERB BT subindo até a passagem de guia de onda
+      for (let i = 0; i < 3; i++) {
+        g03.add(createCable([
+          new THREE.Vector3(-0.22 + i * 0.22, 0.22, 0.1),
+          new THREE.Vector3(0.75, 0.45 + i * 0.15, 0.1),
+          new THREE.Vector3(1.35, 2.15, -0.1 + i * 0.1)
+        ], 0.032, MATS.blackCable, 14));
+      }
+
+      registerClickable(g03, 2); // Índice 2 = 03 Rádio / ERB BT
+      scene.add(g03);
+    }
+
+    // =========================================================================
+    // CONTROLE DO CUTAWAY DO ABRIGO (GSAP)
+    // =========================================================================
+    function setShelterOpen(open) {
+      shelterOpen = open;
+      const btn = document.getElementById('btn-toggle-shelter');
+      if (open) {
+        btn.classList.add('bg-cyanTech/25', 'text-cyanTech', 'border-cyanTech/50');
+        btn.classList.remove('bg-white/5', 'text-slate-200');
+      } else {
+        btn.classList.remove('bg-cyanTech/25', 'text-cyanTech', 'border-cyanTech/50');
+        btn.classList.add('bg-white/5', 'text-slate-200');
+      }
+
+      // Animar parede frontal e teto suavemente
+      const frontMesh = shelterFrontWall.children[0];
+      gsap.to(frontMesh.material, { opacity: open ? 0.0 : 1.0, duration: 0.55, ease: 'power2.out' });
+      gsap.to(shelterFrontWall.position, { z: open ? 1.2 : 0, duration: 0.55, ease: 'power2.out', onComplete: () => {
+        shelterFrontWall.visible = !open;
+      }});
+      if (!open) shelterFrontWall.visible = true;
+
+      gsap.to(shelterRoofCut.material, { opacity: open ? 0.18 : 1.0, duration: 0.55, ease: 'power2.out' });
+      gsap.to(shelterInteriorLight, { intensity: open ? 3.2 : 1.2, duration: 0.55 });
+    }
+
+    // =========================================================================
+    // ALTERNÂNCIA DE CLIMA: DIA CLARO / FIM DE TARDE (GSAP)
+    // =========================================================================
+    function toggleLightingMood() {
+      isSunset = !isSunset;
+      const label = document.getElementById('label-mood');
+      label.textContent = isSunset ? 'Dia Claro' : 'Fim de Tarde';
+
+      const targetTop = isSunset ? new THREE.Color(0x1b264f) : new THREE.Color(0x1f6feb);
+      const targetBot = isSunset ? new THREE.Color(0xf59e56) : new THREE.Color(0xc5e4ff);
+      const targetFog = isSunset ? new THREE.Color(0xd98a5b) : new THREE.Color(0xbcdcfb);
+      const targetSunCol = isSunset ? new THREE.Color(0xff9e5e) : new THREE.Color(0xfffbeb);
+
+      gsap.to(skyUniforms.topColor.value, { r: targetTop.r, g: targetTop.g, b: targetTop.b, duration: 1.2 });
+      gsap.to(skyUniforms.bottomColor.value, { r: targetBot.r, g: targetBot.g, b: targetBot.b, duration: 1.2 });
+      gsap.to(skyUniforms.sunColor.value, { r: targetSunCol.r, g: targetSunCol.g, b: targetSunCol.b, duration: 1.2 });
+      gsap.to(fogObj.color, { r: targetFog.r, g: targetFog.g, b: targetFog.b, duration: 1.2 });
+
+      gsap.to(sunLight.color, { r: targetSunCol.r, g: targetSunCol.g, b: targetSunCol.b, duration: 1.2 });
+      gsap.to(sunLight, { intensity: isSunset ? 1.55 : 2.1, duration: 1.2 });
+      gsap.to(sunLight.position, {
+        x: isSunset ? 75 : 42,
+        y: isSunset ? 18 : 58,
+        z: isSunset ? -25 : 36,
+        duration: 1.2
+      });
+      gsap.to(skyUniforms.sunDir.value, {
+        x: isSunset ? 0.88 : 0.55,
+        y: isSunset ? 0.16 : 0.62,
+        z: isSunset ? -0.32 : 0.45,
+        duration: 1.2
+      });
+      gsap.to(hemiLight, { intensity: isSunset ? 0.55 : 0.95, duration: 1.2 });
+    }
+
+    // =========================================================================
+    // UI: PINS 3D, DOCK INFERIOR E PAINEL LATERAL
+    // =========================================================================
+    function buildUI() {
+      const pinsLayer = document.getElementById('pins-layer');
+      const dockParts = document.getElementById('dock-parts');
+
+      PARTS.forEach((p, idx) => {
+        // Pin 3D flutuante
+        const pin = document.createElement('div');
+        pin.className = 'pin-3d';
+        pin.innerHTML = `
+          <div class="pin-3d-inner">
+            <span class="pin-badge">${p.id}</span>
+            <span class="text-[11px] font-bold tracking-wide text-white">${p.name}</span>
+          </div>
+        `;
+        pin.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectPart(idx);
+        });
+        pinsLayer.appendChild(pin);
+        pinElements.push(pin);
+
+        // Botão no Dock Inferior
+        const btn = document.createElement('button');
+        btn.id = `dock-btn-${idx}`;
+        btn.className = 'px-2.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10 transition whitespace-nowrap flex items-center gap-1';
+        btn.innerHTML = `<span class="text-cyanTech">${p.id}</span><span class="hidden sm:inline font-medium">${p.short}</span>`;
+        btn.addEventListener('click', () => selectPart(idx));
+        dockParts.appendChild(btn);
+      });
+
+      document.getElementById('btn-overview-dock').addEventListener('click', resetOverview);
+      document.getElementById('btn-overview-panel').addEventListener('click', resetOverview);
+      document.getElementById('btn-close-panel').addEventListener('click', resetOverview);
+
+      document.getElementById('btn-prev').addEventListener('click', () => {
+        selectPart(activePartIndex <= 0 ? PARTS.length - 1 : activePartIndex - 1);
+      });
+      document.getElementById('btn-next').addEventListener('click', () => {
+        selectPart((activePartIndex + 1) % PARTS.length);
+      });
+
+      document.getElementById('btn-toggle-shelter').addEventListener('click', () => {
+        manualShelterPin = !shelterOpen;
+        setShelterOpen(!shelterOpen);
+      });
+
+      document.getElementById('btn-toggle-rf').addEventListener('click', (e) => {
+        showRF = !showRF;
+        const btn = e.currentTarget;
+        btn.classList.toggle('bg-cyanTech/20', showRF);
+        btn.classList.toggle('text-cyanTech', showRF);
+        btn.classList.toggle('bg-white/5', !showRF);
+        btn.classList.toggle('text-slate-300', !showRF);
+      });
+
+      document.getElementById('btn-toggle-mood').addEventListener('click', toggleLightingMood);
+
+      document.getElementById('btn-toggle-pins').addEventListener('click', (e) => {
+        showPins = !showPins;
+        const btn = e.currentTarget;
+        btn.classList.toggle('bg-cyanTech/20', showPins);
+        btn.classList.toggle('text-cyanTech', showPins);
+        btn.classList.toggle('bg-white/5', !showPins);
+        btn.classList.toggle('text-slate-300', !showPins);
+        pinElements.forEach(el => { el.style.display = showPins ? 'block' : 'none'; });
+      });
+    }
+
+    function selectPart(idx) {
+      activePartIndex = idx;
+      const p = PARTS[idx];
+
+      // Abrir abrigo automaticamente se for 02, 03 ou 04
+      if (p.opensShelter && !shelterOpen) setShelterOpen(true);
+      if (!p.opensShelter && shelterOpen && !manualShelterPin) setShelterOpen(false);
+
+      // Voar câmera com GSAP
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+      gsap.to(camera.position, {
+        x: p.camPos.x, y: p.camPos.y, z: p.camPos.z, duration: 1.2, ease: 'power3.inOut'
+      });
+      gsap.to(controls.target, {
+        x: p.camTarget.x, y: p.camTarget.y, z: p.camTarget.z, duration: 1.2, ease: 'power3.inOut'
+      });
+
+      // Preencher painel lateral
+      document.getElementById('panel-badge').textContent = p.id;
+      document.getElementById('panel-subtitle').textContent = p.subtitle;
+      document.getElementById('panel-title').textContent = p.name;
+
+      let html = `
+        <div class="p-4 rounded-xl bg-white/5 border border-cyanTech/15">
+          <p class="text-sm text-slate-100 leading-relaxed">${p.description}</p>
+        </div>
+      `;
+
+      if (p.subItems) {
+        html += `<div class="space-y-2">` + p.subItems.map(si => `
+          <div class="p-3 rounded-xl bg-navy-950/60 border border-cyanTech/20 flex items-start gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-cyanTech mt-1.5 shrink-0"></span>
+            <div>
+              <div class="text-xs font-extrabold tracking-wider text-cyanTech">${si.title}</div>
+              <div class="text-xs text-slate-300 mt-0.5">${si.text}</div>
+            </div>
+          </div>
+        `).join('') + `</div>`;
+      }
+
+      html += `
+        <div class="p-4 rounded-xl bg-royal/20 border border-cyanTech/40">
+          <div class="flex items-center gap-2 mb-1.5">
+            <svg class="w-4 h-4 text-cyanTech shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cyanTech">Onde encaixa na SBS</span>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed">${p.encaixe}</p>
+        </div>
+      `;
+
+      document.getElementById('panel-content').innerHTML = html;
+
+      const panel = document.getElementById('info-panel');
+      panel.classList.remove('pointer-events-none');
+      gsap.to(panel, { x: 0, opacity: 1, duration: 0.45, ease: 'power3.out' });
+
+      updateHighlights();
+    }
+
+    function resetOverview() {
+      activePartIndex = -1;
+      if (shelterOpen && !manualShelterPin) setShelterOpen(false);
+
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+      gsap.to(camera.position, {
+        x: OVERVIEW_CAM.x, y: OVERVIEW_CAM.y, z: OVERVIEW_CAM.z, duration: 1.15, ease: 'power3.inOut'
+      });
+      gsap.to(controls.target, {
+        x: OVERVIEW_TARGET.x, y: OVERVIEW_TARGET.y, z: OVERVIEW_TARGET.z, duration: 1.15, ease: 'power3.inOut'
+      });
+
+      const panel = document.getElementById('info-panel');
+      panel.classList.add('pointer-events-none');
+      gsap.to(panel, { x: '125%', opacity: 0, duration: 0.35, ease: 'power2.in' });
+
+      updateHighlights();
+    }
+
+    function updateHighlights() {
+      const ovBtn = document.getElementById('btn-overview-dock');
+      ovBtn.classList.toggle('bg-royal', activePartIndex === -1);
+      ovBtn.classList.toggle('text-white', activePartIndex === -1);
+      ovBtn.classList.toggle('bg-white/5', activePartIndex !== -1);
+      ovBtn.classList.toggle('text-slate-300', activePartIndex !== -1);
+
+      PARTS.forEach((_, idx) => {
+        const btn = document.getElementById(`dock-btn-${idx}`);
+        const pin = pinElements[idx];
+        const isActive = idx === activePartIndex;
+        btn.classList.toggle('bg-royal', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('text-slate-300', !isActive);
+        pin.classList.toggle('active', isActive);
+      });
+    }
+
+    // =========================================================================
+    // RAYCASTING (CLIQUE E HOVER DIRETO NO 3D)
+    // =========================================================================
+    function onPointerMove(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      const tooltip = document.getElementById('hover-tooltip');
+
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.partIndex;
+        hoveredPartIndex = idx;
+        renderer.domElement.style.cursor = 'pointer';
+        document.getElementById('tooltip-num').textContent = PARTS[idx].id;
+        document.getElementById('tooltip-title').textContent = PARTS[idx].name;
+        tooltip.style.left = `${e.clientX}px`;
+        tooltip.style.top = `${e.clientY}px`;
+        tooltip.style.opacity = '1';
+      } else {
+        hoveredPartIndex = -1;
+        renderer.domElement.style.cursor = 'grab';
+        tooltip.style.opacity = '0';
+      }
+    }
+
+    function onCanvasClick() {
+      if (hoveredPartIndex !== -1) selectPart(hoveredPartIndex);
+    }
+
+    // =========================================================================
+    // INICIALIZAÇÃO E LOOP PRINCIPAL
+    // =========================================================================
+    function init() {
+      scene = new THREE.Scene();
+      fogObj = new THREE.FogExp2(0xbcdcfb, 0.0046);
+      scene.fog = fogObj;
+
+      camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.2, 420);
+      camera.position.copy(OVERVIEW_CAM);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.03;
+      controls.minDistance = 3.2;
+      controls.maxDistance = 85;
+      controls.target.copy(OVERVIEW_TARGET);
+
+      // Iluminação solar realista
+      ambientLight = new THREE.AmbientLight(0xdbeafe, 0.45);
+      scene.add(ambientLight);
+
+      hemiLight = new THREE.HemisphereLight(0x9bd0ff, 0x4b6b33, 0.95);
+      scene.add(hemiLight);
+
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 2.1);
+      sunLight.position.set(42, 58, 36);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = 160;
+      const d = 38;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      // Construir mundo e torre completa
+      buildSkyAndAtmosphere();
+      buildTerrainAndCompound();
+      buildVegetationAndRemoteTower();
+      buildTower06();
+      buildAntenaOmni01();
+      buildRadioEnlace05();
+      buildCableBridge();
+      buildShelterAndInternals();
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+      buildUI();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('click', onCanvasClick);
+    }
+
+    const clock = new THREE.Clock();
+    const projVec = new THREE.Vector3();
+    const grassDummy = new THREE.Object3D();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      controls.update();
+
+      // Nuvens derivando suavemente
+      cloudGroups.forEach(c => {
+        c.position.x += c.userData.speed * 0.025;
+        if (c.position.x > 140) c.position.x = -140;
+      });
+
+      // Balanço sutil de vento na grama
+      if (grassInstancedMesh) {
+        for (let i = 0; i < grassCount; i++) {
+          const b = grassBaseMatrices[i];
+          grassDummy.position.set(b.x, b.y, b.z);
+          grassDummy.rotation.set(Math.sin(t * 1.6 + b.phase) * 0.12, b.ry, Math.cos(t * 1.3 + b.phase) * 0.08);
+          grassDummy.scale.set(b.sx, b.sy, b.sz);
+          grassDummy.updateMatrix();
+          grassInstancedMesh.setMatrixAt(i, grassDummy.matrix);
+        }
+        grassInstancedMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Ondas 360° da Antena Omni (01)
+      omniRings.forEach(o => {
+        o.mesh.visible = showRF;
+        if (!showRF) return;
+        const cycle = ((t * 0.75 + o.phase) % (Math.PI * 2)) / (Math.PI * 2);
+        const sc = 0.6 + cycle * 4.5;
+        o.mesh.scale.set(sc, sc, 1);
+        o.mesh.material.opacity = (1 - cycle) * (activePartIndex === 0 ? 0.9 : 0.55);
+      });
+
+      // Feixe e pulsos do Rádio Enlace (05) até a torre remota
+      enlacePulses.forEach(p => {
+        p.mesh.visible = showRF;
+        if (!showRF) return;
+        if (p.type === 'beam') {
+          p.mesh.material.opacity = activePartIndex === 4 ? 0.38 : 0.18;
+        } else {
+          const prog = (t * 0.28 + p.offset) % 1;
+          p.mesh.position.lerpVectors(p.start, p.end, prog);
+        }
+      });
+
+      // LEDs e balizadores aeronáuticos
+      blinkingLEDs.forEach(b => {
+        b.mesh.material.emissiveIntensity = 0.4 + (0.5 + 0.5 * Math.sin(t * b.speed + b.phase)) * 2.4;
+      });
+
+      // Projetar Pins 3D na tela
+      if (showPins) {
+        PARTS.forEach((p, idx) => {
+          projVec.copy(p.pinPos).project(camera);
+          const el = pinElements[idx];
+          if (projVec.z > 1) {
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+          } else {
+            const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+            el.style.transform = `translate(${x}px, ${y}px)`;
+            el.style.opacity = '1';
+            el.style.pointerEvents = 'auto';
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      init();
+      animate();
+    });
+  </script>
+</body>
+</html>
