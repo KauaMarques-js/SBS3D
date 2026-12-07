@@ -60,23 +60,24 @@ export function buildTerrainAndYard(
   root.name = `EnvironmentTerrainAndYard_${tier}`;
 
   // ===========================================================================
-  // 1. TERRENO RURAL LEVE COM TEXTURA PNG DE GRAMA + TRILHA DE TERRA BATIDA
+  // 1. TERRENO RURAL COM MICRODETALHE NÍTIDO + ESTRADA DE TERRA BEM DEFINIDA
   // ===========================================================================
   const terrainSize = 380;
-  const segs = 64;
+  const segs = 96;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
 
-  const colPasture = new THREE.Color(0x637b3d);
-  const colCerrado = new THREE.Color(0x9a8f52);
-  const colDryPatch = new THREE.Color(0xb19c5e);
-  const colDirtEdge = new THREE.Color(0x826849);
-  const colDirtRoad = new THREE.Color(0x9d704a);
-  const colWheelRut = new THREE.Color(0x7c5337);
-  const colDistantHill = new THREE.Color(0x526b3e);
+  const colPasture = new THREE.Color(0x5f763a);
+  const colCerrado = new THREE.Color(0x8e864c);
+  const colDryPatch = new THREE.Color(0xaa955a);
+  const colDirtEdge = new THREE.Color(0x846c4d);
+  const colDirtTrack = new THREE.Color(0x9b7450);
+  const colWheelRut = new THREE.Color(0x735238);
+  const colTrackShoulder = new THREE.Color(0x8f7d52);
+  const colDistantHill = new THREE.Color(0x50683c);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -84,20 +85,25 @@ export function buildTerrainAndYard(
     const z = pos.getZ(i);
     let y = getTerrainHeight(x, z);
 
-    // Leve depressão natural nos sulcos da trilha rural de terra batida
+    // Estrada rural com duas marcas nítidas de rodado + bordas orgânicas irregulares
     const roadX = getDirtRoadCenterX(z);
+    const edgeJitter =
+      Math.sin(z * 0.42 + x * 0.25) * 0.34 + Math.cos(z * 1.08 - x * 0.35) * 0.16;
     const dxRoad = Math.abs(x - roadX);
+    const effDx = Math.max(0, dxRoad + edgeJitter * 0.45);
     const onRoadZ = z > bounds.zMax - 0.6;
+
     if (onRoadZ && dxRoad < 3.4) {
-      const rut = Math.exp(-Math.pow((dxRoad - 0.95) / 0.42, 2));
-      y -= rut * 0.07 * THREE.MathUtils.smoothstep(z, bounds.zMax + 0.5, bounds.zMax + 5.0);
+      const rut = Math.exp(-Math.pow((dxRoad - 0.92) / 0.34, 2));
+      const startSmooth = THREE.MathUtils.smoothstep(z, bounds.zMax + 0.4, bounds.zMax + 4.5);
+      y -= rut * 0.08 * startSmooth;
     }
     pos.setY(i, y);
 
     const nMacro = 0.5 + 0.5 * Math.sin(x * 0.036 + 0.5) * Math.cos(z * 0.032 - 0.8);
     const nMeso = 0.5 + 0.5 * Math.sin((x + z) * 0.085) * Math.cos((x - z) * 0.075);
     const dryMask = THREE.MathUtils.smoothstep(nMacro * 0.65 + nMeso * 0.35, 0.45, 0.82);
-    tmp.copy(colPasture).lerp(colCerrado, nMacro * 0.58 + nMeso * 0.2);
+    tmp.copy(colPasture).lerp(colCerrado, nMacro * 0.56 + nMeso * 0.2);
     tmp.lerp(colDryPatch, dryMask * 0.42);
 
     // Faixa suave de terra batida ao redor da mureta externa
@@ -106,23 +112,28 @@ export function buildTerrainAndYard(
       Math.max(bounds.xMin - x, x - bounds.xMax),
       Math.max(bounds.zMin - z, z - bounds.zMax)
     );
-    if (distYard < 3.6) {
-      const edgeBlend = 1 - THREE.MathUtils.smoothstep(distYard, 0.15, 3.6);
-      tmp.lerp(colDirtEdge, edgeBlend * 0.65);
+    if (distYard < 3.4) {
+      const edgeBlend = 1 - THREE.MathUtils.smoothstep(distYard, 0.15, 3.4);
+      tmp.lerp(colDirtEdge, edgeBlend * 0.62);
     }
 
-    // Trilha de terra batida chegando naturalmente até o portão (sem rampa urbana solta)
-    if (onRoadZ && dxRoad < 3.8) {
-      const roadFade = 1 - THREE.MathUtils.smoothstep(dxRoad, 1.7, 3.8);
-      const startFade = THREE.MathUtils.smoothstep(z, bounds.zMax - 0.5, bounds.zMax + 1.2);
-      const blend = roadFade * startFade;
-      tmp.lerp(colDirtRoad, blend * 0.88);
+    // Trilha de terra batida definida chegando ao portão:
+    // 2 marcas de rodado marcadas + centro levemente com mato baixo + acostamento irregular
+    if (onRoadZ && effDx < 3.2) {
+      const startFade = THREE.MathUtils.smoothstep(z, bounds.zMax - 0.4, bounds.zMax + 1.0);
+      const shoulderMask = (1 - THREE.MathUtils.smoothstep(effDx, 1.55, 3.15)) * startFade;
+      tmp.lerp(colTrackShoulder, shoulderMask * 0.55);
 
-      const rutMask = Math.exp(-Math.pow((dxRoad - 0.92) / 0.5, 2));
-      tmp.lerp(colWheelRut, rutMask * startFade * 0.42);
+      const trackMask = (1 - THREE.MathUtils.smoothstep(effDx, 1.25, 2.25)) * startFade;
+      tmp.lerp(colDirtTrack, trackMask * 0.88);
 
-      const centerGrass = Math.exp(-Math.pow(dxRoad / 0.42, 2));
-      tmp.lerp(colCerrado, centerGrass * startFade * 0.38);
+      // Duas faixas de rodado em terra batida/cascalho mais escuro
+      const rutMask = Math.exp(-Math.pow((dxRoad - 0.92) / 0.36, 2)) * startFade;
+      tmp.lerp(colWheelRut, rutMask * 0.72);
+
+      // Faixa central estreita com relva/capim baixo entre os pneus
+      const centerGrass = Math.exp(-Math.pow(dxRoad / 0.34, 2)) * startFade;
+      tmp.lerp(colCerrado, centerGrass * 0.62);
     }
 
     const distOrigin = Math.hypot(x, z);

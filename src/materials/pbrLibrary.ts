@@ -211,7 +211,7 @@ export interface PBRLibrary {
 }
 
 export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
-  const aniso = Math.min(maxAnisotropy, 8);
+  const aniso = Math.min(maxAnisotropy, 16);
   const textures: THREE.Texture[] = [];
   const materials: THREE.Material[] = [];
 
@@ -545,8 +545,22 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   terrMap.colorSpace = THREE.SRGBColorSpace;
   terrMap.wrapS = THREE.RepeatWrapping;
   terrMap.wrapT = THREE.RepeatWrapping;
-  terrMap.repeat.set(28, 28);
+  terrMap.repeat.set(44, 44);
   terrMap.anisotropy = aniso;
+
+  const terrBump = trackTex(texLoader.load('./textures/grass-ground-bump.png'));
+  terrBump.colorSpace = THREE.NoColorSpace;
+  terrBump.wrapS = THREE.RepeatWrapping;
+  terrBump.wrapT = THREE.RepeatWrapping;
+  terrBump.repeat.set(44, 44);
+  terrBump.anisotropy = aniso;
+
+  const terrRough = trackTex(texLoader.load('./textures/grass-ground-rough.png'));
+  terrRough.colorSpace = THREE.NoColorSpace;
+  terrRough.wrapS = THREE.RepeatWrapping;
+  terrRough.wrapT = THREE.RepeatWrapping;
+  terrRough.repeat.set(44, 44);
+  terrRough.anisotropy = aniso;
 
   // ---------------------------------------------------------------------------
   // 7. Serigrafia Industrial Teltronic (03 — Rádio / ERB BT) 1024x1280
@@ -856,10 +870,42 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: terrMap,
-      roughness: 0.94,
+      bumpMap: terrBump,
+      bumpScale: 0.16,
+      roughnessMap: terrRough,
+      roughness: 1.0,
       metalness: 0.0,
+      envMapIntensity: 0.12,
     })
   );
+
+  // Variação macro em world-space combinada ao microdetalhe tileado (44x44) — elimina tiling e "massinha"
+  terrain.customProgramCacheKey = () => 'sbs-terrain-multiscale-v1';
+  terrain.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      `varying vec3 vTerrainWorldPos;\n` +
+      shader.vertexShader.replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+        vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        `
+      );
+
+    shader.fragmentShader =
+      `varying vec3 vTerrainWorldPos;\n` +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        vec2 wp = vTerrainWorldPos.xz;
+        float m1 = sin(wp.x * 0.055 + 0.7) * cos(wp.y * 0.051 - 0.4);
+        float m2 = sin((wp.x + wp.y) * 0.13) * cos((wp.x - wp.y) * 0.11);
+        float macroVar = clamp(0.5 + m1 * 0.32 + m2 * 0.18, 0.0, 1.0);
+        // Manchas sutis de relva mais seca (quente) e pasto oliva mais profundo
+        vec3 macroTint = mix(vec3(0.86, 0.91, 0.82), vec3(1.12, 1.06, 0.90), macroVar);
+        diffuseColor.rgb *= macroTint;
+        `
+      );
+  };
 
   const corrugatedShelter = trackMat(
     new THREE.MeshStandardMaterial({
