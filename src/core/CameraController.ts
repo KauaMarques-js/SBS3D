@@ -45,7 +45,7 @@ export class CameraController {
     this.controls.zoomSpeed = 0.95;
     this.controls.panSpeed = 0.85;
     this.controls.screenSpacePanning = true;
-    this.controls.zoomToCursor = true;
+    this.controls.zoomToCursor = false;
     this.controls.minDistance = 2.2;
     this.controls.maxDistance = 105;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
@@ -263,7 +263,10 @@ export class CameraController {
 
     const groundY = Math.max(0, getTerrainHeight(this.camera.position.x, this.camera.position.z));
     this.camera.position.y = gsap.utils.clamp(groundY + 0.72, 120, this.camera.position.y);
-    this.controls.target.y = gsap.utils.clamp(0.35, 48, this.controls.target.y);
+    // Mantém o ponto de foco sempre ancorado à área da ERB (sem se perder no campo/céu)
+    this.controls.target.x = gsap.utils.clamp(-9.0, 9.0, this.controls.target.x);
+    this.controls.target.y = gsap.utils.clamp(0.45, 44.5, this.controls.target.y);
+    this.controls.target.z = gsap.utils.clamp(-8.0, 8.0, this.controls.target.z);
   }
 
   public dispose(): void {
