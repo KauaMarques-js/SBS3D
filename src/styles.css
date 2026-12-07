@@ -81,7 +81,7 @@ body {
 }
 
 .start-menu-content {
-  width: min(560px, 100%);
+  width: min(740px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -134,7 +134,144 @@ body {
 }
 
 .start-cta-wrap {
-  margin-top: 12px;
+  margin-top: 8px;
+}
+
+/* Seletor de Representações BT / MT / AT no Menu Inicial */
+.tier-selector {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.tier-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 6px;
+  padding: 14px 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(226, 232, 240, 0.16);
+  background: rgba(9, 16, 28, 0.66);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.34);
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tier-card.is-selected {
+  border-color: rgba(56, 189, 248, 0.78);
+  background: linear-gradient(155deg, rgba(12, 42, 74, 0.82) 0%, rgba(9, 19, 35, 0.86) 100%);
+  box-shadow: 0 16px 36px rgba(2, 132, 199, 0.26), inset 0 1px 0 rgba(186, 230, 253, 0.22);
+}
+
+.tier-card.is-selected:hover {
+  transform: translateY(-2px);
+}
+
+.tier-card.is-locked {
+  opacity: 0.68;
+  cursor: not-allowed;
+  background: rgba(9, 15, 26, 0.52);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.tier-card.is-locked:hover {
+  opacity: 0.8;
+}
+
+.tier-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tier-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.tier-card.is-locked .tier-code {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+
+.tier-status {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 7px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.tier-status.is-live {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.36);
+}
+
+.tier-status.is-soon {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.tier-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.tier-card.is-locked .tier-name {
+  color: #cbd5e1;
+}
+
+.tier-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.44;
+  color: rgba(203, 213, 225, 0.88);
+}
+
+@media (max-width: 720px) {
+  .tier-selector {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .tier-card {
+    padding: 11px 13px;
+    gap: 4px;
+  }
+
+  .tier-desc {
+    font-size: 11.5px;
+  }
 }
 
 .start-cta-btn {

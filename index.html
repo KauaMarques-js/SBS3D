@@ -25,11 +25,62 @@
       </div>
       <h1 class="start-title start-anim">Partes da SBS</h1>
       <p class="start-subtitle start-anim">
-        Explore em 3D os equipamentos que garantem a comunicação em campo.
+        Escolha a representação da estação para explorar em 3D os equipamentos em campo.
       </p>
+
+      <!-- Seletor de Representações (BT ativa; MT e AT em desenvolvimento) -->
+      <div class="tier-selector start-anim" role="radiogroup" aria-label="Representações da Estação Rádio Base">
+        <button
+          type="button"
+          class="tier-card is-selected"
+          data-tier="BT"
+          role="radio"
+          aria-checked="true"
+        >
+          <div class="tier-card-top">
+            <span class="tier-code">BT</span>
+            <span class="tier-status is-live">Disponível</span>
+          </div>
+          <div class="tier-name">Baixo Tráfego</div>
+          <p class="tier-desc">Gabinete outdoor compacto e módulo Teltronic em campo aberto.</p>
+        </button>
+
+        <button
+          type="button"
+          class="tier-card is-locked"
+          data-tier="MT"
+          role="radio"
+          aria-checked="false"
+          aria-disabled="true"
+        >
+          <div class="tier-card-top">
+            <span class="tier-code">MT</span>
+            <span class="tier-status is-soon">Em desenvolvimento</span>
+          </div>
+          <div class="tier-name">Médio Tráfego</div>
+          <p class="tier-desc">Abrigo técnico ampliado para maior demanda de canais.</p>
+        </button>
+
+        <button
+          type="button"
+          class="tier-card is-locked"
+          data-tier="AT"
+          role="radio"
+          aria-checked="false"
+          aria-disabled="true"
+        >
+          <div class="tier-card-top">
+            <span class="tier-code">AT</span>
+            <span class="tier-status is-soon">Em desenvolvimento</span>
+          </div>
+          <div class="tier-name">Alto Tráfego</div>
+          <p class="tier-desc">Estação de alta capacidade para operação crítica expandida.</p>
+        </button>
+      </div>
+
       <div class="start-cta-wrap start-anim">
         <button id="btn-start-experience" class="start-cta-btn" type="button">
-          <span>Começar Experiência</span>
+          <span>Explorar ERB BT</span>
           <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12" />
             <polyline points="12 5 19 12 12 19" />

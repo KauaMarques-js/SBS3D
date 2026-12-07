@@ -10,6 +10,7 @@ import { SBS_EASES } from '../core/gsapSetup';
 export class StartMenu {
   private readonly overlayEl: HTMLElement;
   private readonly startBtn: HTMLButtonElement;
+  private readonly tierCards: HTMLButtonElement[];
   private readonly q: gsap.utils.SelectorFunc;
   private readonly onStartRequest: () => void;
   private readonly reduceMotion: boolean;
@@ -21,10 +22,12 @@ export class StartMenu {
     this.onStartRequest = onStartRequest;
     this.overlayEl = this.requireEl('start-menu');
     this.startBtn = this.requireEl('btn-start-experience') as HTMLButtonElement;
+    this.tierCards = Array.from(this.overlayEl.querySelectorAll<HTMLButtonElement>('.tier-card'));
     this.q = gsap.utils.selector(this.overlayEl);
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     this.startBtn.addEventListener('click', this.handleTrigger);
+    this.tierCards.forEach((card) => card.addEventListener('click', this.handleTierCardClick));
     window.addEventListener('keydown', this.handleKeyDown);
   }
 
@@ -33,6 +36,28 @@ export class StartMenu {
     if (!el) throw new Error(`Elemento do menu inicial ausente: #${id}`);
     return el;
   }
+
+  private handleTierCardClick = (e: Event): void => {
+    const card = e.currentTarget as HTMLButtonElement;
+    if (card.classList.contains('is-locked')) {
+      // Micro-feedback sutil via GSAP indicando que MT/AT ainda estão em desenvolvimento
+      if (!this.reduceMotion) {
+        gsap.fromTo(
+          card,
+          { x: -4 },
+          { x: 0, duration: 0.32, ease: 'elastic.out(1.2, 0.35)' }
+        );
+      }
+      return;
+    }
+
+    // Clicar no card BT já selecionado destaca o CTA ou inicia com 2º clique natural
+    this.tierCards.forEach((c) => {
+      const active = c === card;
+      c.classList.toggle('is-selected', active);
+      c.setAttribute('aria-checked', String(active));
+    });
+  };
 
   private handleTrigger = (): void => {
     if (this.started) return;
@@ -116,6 +141,7 @@ export class StartMenu {
   public dispose(): void {
     this.introTl?.kill();
     this.startBtn.removeEventListener('click', this.handleTrigger);
+    this.tierCards.forEach((card) => card.removeEventListener('click', this.handleTierCardClick));
     window.removeEventListener('keydown', this.handleKeyDown);
   }
 }
