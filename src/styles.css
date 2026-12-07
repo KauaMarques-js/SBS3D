@@ -16,10 +16,10 @@
   --ink-muted: #7f858f;
   --ink-inverse: #111315;
 
-  /* Vermelho-sinal inspirado nas faixas aeronáuticas e balizamento da torre 3D */
-  --signal: #e0482b;
-  --signal-hover: #ec573a;
-  --signal-soft: rgba(224, 72, 43, 0.13);
+  /* Cores semânticas exclusivas dos portes da estação no Menu (BT / MT / AT) */
+  --tier-bt: #dc4a38;
+  --tier-mt: #d9a520;
+  --tier-at: #2fa85e;
   --led-live: #45c473;
 
   --radius-sm: 4px;
@@ -151,24 +151,24 @@ body {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: var(--signal);
+  color: var(--ink-secondary);
   line-height: 1;
 }
 
 /* =========================================================================
-   Tela de Menu Inicial — Composição Editorial Assimétrica (deixa a torre livre)
+   Tela de Menu Inicial — Centralizada com enquadramento limpo sobre a cena 3D
    ========================================================================= */
 .start-menu {
   position: fixed;
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: clamp(22px, 4.5vw, 52px);
+  align-items: center;
+  justify-content: center;
+  padding: clamp(20px, 4vw, 44px);
   background:
-    linear-gradient(12deg, rgba(11, 13, 16, 0.86) 0%, rgba(11, 13, 16, 0.46) 44%, rgba(11, 13, 16, 0.05) 82%),
-    linear-gradient(90deg, rgba(11, 13, 16, 0.56) 0%, rgba(11, 13, 16, 0.12) 55%, rgba(11, 13, 16, 0) 100%);
+    radial-gradient(circle at 50% 48%, rgba(11, 13, 16, 0.42) 0%, rgba(11, 13, 16, 0.64) 100%),
+    rgba(11, 13, 16, 0.14);
   will-change: opacity;
 }
 
@@ -176,15 +176,15 @@ body {
   width: min(760px, 100%);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  gap: 22px;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
 }
 
 .start-header {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
 }
 
@@ -201,9 +201,9 @@ body {
 }
 
 .start-kicker-mark {
-  width: 18px;
-  height: 2px;
-  background: var(--signal);
+  width: 16px;
+  height: 1.5px;
+  background: var(--border-strong);
   display: inline-block;
 }
 
@@ -261,7 +261,6 @@ body {
 
 .tier-card.is-selected {
   background: rgba(22, 25, 30, 0.96);
-  box-shadow: inset 0 2px 0 var(--signal);
 }
 
 .tier-card.is-selected:hover {
@@ -269,12 +268,25 @@ body {
 }
 
 .tier-card.is-locked {
-  background: rgba(13, 15, 18, 0.78);
+  background: rgba(13, 15, 18, 0.8);
   cursor: not-allowed;
 }
 
 .tier-card.is-locked:hover {
-  background: rgba(17, 19, 23, 0.84);
+  background: rgba(17, 19, 23, 0.86);
+}
+
+/* Identidade cromática exclusiva por porte da estação: BT Vermelho | MT Amarelo | AT Verde */
+.tier-card[data-tier="BT"] {
+  box-shadow: inset 0 2px 0 var(--tier-bt);
+}
+
+.tier-card[data-tier="MT"] {
+  box-shadow: inset 0 2px 0 rgba(217, 165, 32, 0.62);
+}
+
+.tier-card[data-tier="AT"] {
+  box-shadow: inset 0 2px 0 rgba(47, 168, 94, 0.62);
 }
 
 .tier-card-top {
@@ -298,16 +310,22 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.tier-card.is-selected .tier-code {
-  background: var(--signal);
-  border-color: var(--signal);
+.tier-card[data-tier="BT"] .tier-code {
+  background: var(--tier-bt);
+  border-color: var(--tier-bt);
   color: #ffffff;
 }
 
-.tier-card.is-locked .tier-code {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
-  color: var(--ink-muted);
+.tier-card[data-tier="MT"] .tier-code {
+  background: rgba(217, 165, 32, 0.18);
+  border-color: rgba(217, 165, 32, 0.55);
+  color: #f4ce5c;
+}
+
+.tier-card[data-tier="AT"] .tier-code {
+  background: rgba(47, 168, 94, 0.18);
+  border-color: rgba(47, 168, 94, 0.55);
+  color: #6ee098;
 }
 
 .tier-status {
@@ -364,6 +382,7 @@ body {
 .start-actions {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   flex-wrap: wrap;
 }
@@ -439,7 +458,7 @@ body {
 
 @media (max-width: 720px) {
   .start-menu {
-    align-items: flex-end;
+    align-items: center;
     padding: 18px 16px max(22px, env(safe-area-inset-bottom));
   }
 
@@ -486,7 +505,7 @@ body {
   margin-top: -20px;
   border-radius: 50%;
   border: 1.5px solid rgba(242, 241, 236, 0.85);
-  background: radial-gradient(circle, rgba(224, 72, 43, 0.24) 0%, rgba(224, 72, 43, 0) 70%);
+  background: radial-gradient(circle, rgba(242, 241, 236, 0.2) 0%, rgba(242, 241, 236, 0) 70%);
   pointer-events: none;
   z-index: 20;
   opacity: 0;
@@ -529,14 +548,14 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--signal);
+  color: var(--ink-primary);
 }
 
 .hint-pulse-ring {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(224, 72, 43, 0.72);
+  border: 1.5px solid rgba(242, 241, 236, 0.55);
   opacity: 0.75;
   will-change: transform, opacity;
 }
@@ -596,7 +615,7 @@ body {
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--signal);
+  color: var(--ink-secondary);
 }
 
 @media (max-width: 767px) {
@@ -627,7 +646,7 @@ body {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-hairline);
-  border-top: 2px solid var(--signal);
+  border-top: 1px solid var(--border-strong);
   box-shadow: var(--shadow-panel);
   overflow: hidden;
   opacity: 0;
@@ -673,8 +692,8 @@ body {
   height: 20px;
   padding: 0 6px;
   border-radius: 3px;
-  background: var(--signal);
-  color: #ffffff;
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
@@ -787,7 +806,7 @@ body {
   width: 4px;
   height: 4px;
   border-radius: 1px;
-  background: var(--signal);
+  background: var(--ink-muted);
   margin-top: 6px;
   flex-shrink: 0;
 }
@@ -814,7 +833,7 @@ body {
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-left: 2px solid var(--signal);
+  border-left: 2px solid var(--border-strong);
 }
 
 .modal-integration-label {
@@ -910,7 +929,7 @@ body {
   border-radius: var(--radius-lg);
   background: var(--surface-solid);
   border: 1px solid var(--border-hairline);
-  border-top: 2px solid var(--signal);
+  border-top: 1px solid var(--border-strong);
   box-shadow: 0 32px 84px rgba(0, 0, 0, 0.72);
   overflow: hidden;
   will-change: transform, opacity;
@@ -1045,7 +1064,7 @@ body {
   border-color: rgba(255, 255, 255, 0.26);
   background: #1c2026;
   color: var(--ink-primary);
-  box-shadow: inset 0 -2px 0 var(--signal);
+  box-shadow: inset 0 -2px 0 var(--ink-primary);
 }
 
 .detail-thumb-img {
@@ -1112,7 +1131,7 @@ body {
 .detail-highlight-bullet {
   width: 6px;
   height: 1.5px;
-  background: var(--signal);
+  background: var(--ink-muted);
   margin-top: 9px;
   flex-shrink: 0;
 }
@@ -1185,7 +1204,7 @@ body {
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--signal);
+  color: var(--ink-muted);
 }
 
 @media (max-width: 880px) {

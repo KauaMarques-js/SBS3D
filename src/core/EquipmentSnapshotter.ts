@@ -235,12 +235,12 @@ export class EquipmentSnapshotter {
       // Desenhar o render 3D do equipamento por cima do fundo técnico
       outCtx.drawImage(renderCanvas, 0, 0);
 
-      // Placa de canto discreta com o nome da vista (estética industrial coerente)
+      // Placa de canto discreta com o nome da vista (estética industrial neutra)
       outCtx.fillStyle = 'rgba(15, 17, 20, 0.84)';
       outCtx.fillRect(14, 14, 152, 26);
       outCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
       outCtx.strokeRect(14, 14, 152, 26);
-      outCtx.fillStyle = '#e0482b';
+      outCtx.fillStyle = '#f2f1ec';
       outCtx.fillRect(14, 14, 3, 26);
       outCtx.fillStyle = '#f2f1ec';
       outCtx.font = '600 10.5px "IBM Plex Mono", monospace';
