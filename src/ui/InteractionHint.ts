@@ -169,6 +169,16 @@ export class InteractionHint {
     }
   }
 
+  /**
+   * Oculta qualquer dica ou tooltip ativo (ex.: ao retornar para o Menu Inicial).
+   */
+  public hideAll(): void {
+    this.hideHoverTooltip();
+    if (this.activeMode !== 'none') {
+      this.hidePill();
+    }
+  }
+
   private hidePill(): void {
     this.activeMode = 'none';
     this.pillTl?.kill();

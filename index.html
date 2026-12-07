@@ -3,32 +3,55 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d1b2a" />
+  <meta name="theme-color" content="#111315" />
   <title>Estação Rádio Base — SBS 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
 </head>
 <body>
-  <!-- Cena 3D 100vw x 100vh limpa (zero legendas, pins ou barras fixas) -->
+  <!-- Cena 3D 100vw x 100vh limpa -->
   <div id="canvas-root" aria-label="Visualizador 3D interativo da Estação Rádio Base SBS"></div>
 
   <!-- Cortina rápida de inicialização (desaparece no 1º frame) -->
   <div id="boot-curtain" aria-hidden="true"></div>
 
-  <!-- Tela de Menu Inicial cinematográfica (removida totalmente ao começar) -->
-  <section id="start-menu" class="start-menu" aria-label="Boas-vindas à Estação Rádio Base SBS">
-    <div class="start-menu-content">
-      <div class="start-tag start-anim">
-        <span class="start-tag-dot" aria-hidden="true"></span>
-        <span>ESTAÇÃO RÁDIO BASE • SBS</span>
-      </div>
-      <h1 class="start-title start-anim">Partes da SBS</h1>
-      <p class="start-subtitle start-anim">
-        Escolha a representação da estação para explorar em 3D os equipamentos em campo.
-      </p>
+  <!-- Botão discreto no topo para retornar ao Menu Inicial durante a exploração -->
+  <button
+    id="top-menu-btn"
+    class="top-menu-btn"
+    type="button"
+    aria-label="Voltar ao menu inicial"
+    aria-hidden="true"
+    disabled
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="19" y1="12" x2="5" y2="12" />
+      <polyline points="12 19 5 12 12 5" />
+    </svg>
+    <span class="top-menu-label">Menu</span>
+    <span class="top-menu-divider" aria-hidden="true"></span>
+    <span class="top-menu-tier">ERB BT</span>
+  </button>
 
-      <!-- Seletor de Representações (BT ativa; MT e AT em desenvolvimento) -->
+  <!-- Tela de Menu Inicial editorial/técnica sobre a cena 3D viva -->
+  <section id="start-menu" class="start-menu" aria-label="Boas-vindas à Estação Rádio Base SBS">
+    <div class="start-menu-frame">
+      <header class="start-header start-anim">
+        <div class="start-kicker">
+          <span class="start-kicker-mark" aria-hidden="true"></span>
+          <span>SBS // ESTAÇÃO RÁDIO BASE</span>
+        </div>
+        <h1 class="start-title">Partes da SBS</h1>
+        <p class="start-subtitle">
+          Selecione o porte da estação para inspecionar em 3D a torre, o conjunto de rádio e a infraestrutura de campo.
+        </p>
+      </header>
+
+      <!-- Seletor arquitetônico de Representações (BT ativa; MT e AT em desenvolvimento) -->
       <div class="tier-selector start-anim" role="radiogroup" aria-label="Representações da Estação Rádio Base">
         <button
           type="button"
@@ -39,10 +62,13 @@
         >
           <div class="tier-card-top">
             <span class="tier-code">BT</span>
-            <span class="tier-status is-live">Disponível</span>
+            <span class="tier-status is-live">
+              <span class="tier-status-led" aria-hidden="true"></span>
+              <span>Disponível</span>
+            </span>
           </div>
           <div class="tier-name">Baixo Tráfego</div>
-          <p class="tier-desc">Gabinete outdoor compacto e módulo Teltronic em campo aberto.</p>
+          <p class="tier-desc">Gabinete outdoor compacto, rack interno e ERB Teltronic em campo aberto.</p>
         </button>
 
         <button
@@ -58,7 +84,7 @@
             <span class="tier-status is-soon">Em desenvolvimento</span>
           </div>
           <div class="tier-name">Médio Tráfego</div>
-          <p class="tier-desc">Abrigo técnico ampliado para maior demanda de canais.</p>
+          <p class="tier-desc">Abrigo técnico ampliado para maior densidade de canais e alimentação.</p>
         </button>
 
         <button
@@ -74,18 +100,19 @@
             <span class="tier-status is-soon">Em desenvolvimento</span>
           </div>
           <div class="tier-name">Alto Tráfego</div>
-          <p class="tier-desc">Estação de alta capacidade para operação crítica expandida.</p>
+          <p class="tier-desc">Estação de alta capacidade para cobertura crítica expandida.</p>
         </button>
       </div>
 
-      <div class="start-cta-wrap start-anim">
+      <div class="start-actions start-anim">
         <button id="btn-start-experience" class="start-cta-btn" type="button">
           <span>Explorar ERB BT</span>
-          <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12" />
             <polyline points="12 5 19 12 12 19" />
           </svg>
         </button>
+        <span class="start-kbd-hint" aria-hidden="true">ou pressione <kbd>Enter</kbd></span>
       </div>
     </div>
   </section>
@@ -97,7 +124,7 @@
   <div id="interaction-hint" class="interaction-hint" role="status" aria-live="polite" aria-hidden="true">
     <span class="hint-icon-wrap" aria-hidden="true">
       <span class="hint-pulse-ring"></span>
-      <svg class="hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 11V4.5a1.5 1.5 0 0 1 3 0V11" />
         <path d="M15 9.5a1.5 1.5 0 0 1 3 0V12" />
         <path d="M18 11a1.5 1.5 0 0 1 3 0v3.5a6.5 6.5 0 0 1-6.5 6.5h-1.2a6.5 6.5 0 0 1-5.2-2.6L5.6 15a1.5 1.5 0 0 1 2.2-2l1.2 1.2V7.5a1.5 1.5 0 0 1 3 0V11" />
@@ -109,11 +136,11 @@
   <!-- Tooltip ultracompacto de hover (apenas desktop, some ao sair ou abrir card) -->
   <div id="hover-tooltip" class="hover-tooltip" aria-hidden="true">
     <span id="hover-tooltip-name" class="hover-tooltip-name"></span>
-    <span class="hover-tooltip-sep" aria-hidden="true">•</span>
-    <span class="hover-tooltip-cta">Clique para abrir</span>
+    <span class="hover-tooltip-sep" aria-hidden="true">/</span>
+    <span class="hover-tooltip-cta">Inspecionar</span>
   </div>
 
-  <!-- Card Técnico Minimalista (invisível até clique direto no equipamento 3D) -->
+  <!-- Painel Técnico Lateral (desktop) / Bottom-Sheet (mobile) -->
   <aside
     id="equipment-modal"
     class="equipment-modal"
@@ -138,7 +165,7 @@
         type="button"
         aria-label="Fechar painel técnico"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
@@ -149,17 +176,16 @@
 
     <footer class="modal-footer">
       <button id="modal-learn-more" class="modal-learn-more-btn" type="button">
-        <span>Saiba mais</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="15 3 21 3 21 9" />
-          <line x1="10" y1="14" x2="21" y2="3" />
-          <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+        <span>Ficha técnica completa</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="7" y1="17" x2="17" y2="7" />
+          <polyline points="7 7 17 7 17 17" />
         </svg>
       </button>
     </footer>
   </aside>
 
-  <!-- Ficha Técnica Expandida ("Saiba mais" — Vistas Frontal, Lateral, Perspectiva e Especificações) -->
+  <!-- Prancha Técnica Expandida ("Saiba mais" — Vistas 3D e Especificações) -->
   <div
     id="detail-overlay"
     class="detail-overlay"
@@ -184,7 +210,7 @@
           aria-label="Voltar para a cena 3D"
         >
           <span>Voltar ao 3D</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>

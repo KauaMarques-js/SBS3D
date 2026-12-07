@@ -29,6 +29,29 @@ function bootstrap(): void {
 
   const interactionHint = new InteractionHint();
   const bootCurtain = document.getElementById('boot-curtain');
+  const topMenuBtn = document.getElementById('top-menu-btn') as HTMLButtonElement | null;
+  let topMenuTween: gsap.core.Tween | null = null;
+
+  if (topMenuBtn) {
+    gsap.set(topMenuBtn, { autoAlpha: 0, y: -10 });
+    topMenuBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    topMenuBtn.addEventListener('pointerup', (e) => e.stopPropagation());
+  }
+
+  const setTopMenuVisible = (visible: boolean): void => {
+    if (!topMenuBtn) return;
+    topMenuTween?.kill();
+    topMenuBtn.classList.toggle('is-visible', visible);
+    topMenuBtn.setAttribute('aria-hidden', String(!visible));
+    topMenuBtn.disabled = !visible;
+    const dur = camCtrl.isReducedMotion() ? 0.01 : visible ? 0.32 : 0.2;
+    topMenuTween = gsap.to(topMenuBtn, {
+      autoAlpha: visible ? 1 : 0,
+      y: visible ? 0 : -10,
+      duration: dur,
+      ease: visible ? 'power3.out' : 'power2.in',
+    });
+  };
 
   let startMenu: StartMenu | null = null;
 
@@ -89,6 +112,7 @@ function bootstrap(): void {
     onClose: () => {
       if (isStarted) {
         camCtrl.controls.enabled = true;
+        setTopMenuVisible(true);
       }
     },
     onSelectConnected: (connectedId) => {
@@ -101,6 +125,7 @@ function bootstrap(): void {
 
   const openLearnMore = (spec: EquipmentSpec) => {
     interactionHint.hideHoverTooltip();
+    setTopMenuVisible(false);
     camCtrl.controls.enabled = false;
     const snaps = snapshotter.getSnapshots(spec);
     detailView.show(spec, snaps);
@@ -182,7 +207,7 @@ function bootstrap(): void {
   );
   interaction.setEnabled(false);
 
-  // 5. Menu Inicial + Timeline GSAP de Transição Cinematográfica de Zoom
+  // 5. Menu Inicial + Timeline GSAP de Transição Cinematográfica (Entrada e Retorno)
   const beginExperience = () => {
     if (isStarted || startTransitionTl) return;
 
@@ -194,6 +219,7 @@ function bootstrap(): void {
         startTransitionTl = null;
         isStarted = true;
         interaction?.setEnabled(true);
+        setTopMenuVisible(true);
         interactionHint.showInitialHint(0.2);
         interaction?.playDiscoveryWave(
           siteConfig.externalTeltronic
@@ -208,6 +234,45 @@ function bootstrap(): void {
       .add(menuExitTl, 0)
       .add(cameraZoomTl, camCtrl.isReducedMotion() ? 0 : '-=0.2');
   };
+
+  const returnToMenu = () => {
+    if (!isStarted || startTransitionTl) return;
+
+    isStarted = false;
+    setTopMenuVisible(false);
+    interaction?.setEnabled(false);
+    interactionHint.hideAll();
+
+    if (detailView.isOpen()) {
+      detailView.close();
+    }
+
+    selectedId = null;
+    interaction?.setSelected(null);
+    modal.hide();
+
+    if (station.shelter.isOpen()) {
+      station.shelter.setOpen(false);
+    }
+
+    const cameraBackTl = camCtrl.createReturnToMenuTimeline();
+    const menuEnterTl = startMenu!.createEnterTimeline();
+
+    startTransitionTl = gsap.timeline({
+      onComplete: () => {
+        startTransitionTl = null;
+      },
+    });
+
+    startTransitionTl
+      .add(cameraBackTl, 0)
+      .add(menuEnterTl, camCtrl.isReducedMotion() ? 0 : 0.42);
+  };
+
+  topMenuBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    returnToMenu();
+  });
 
   startMenu = new StartMenu(beginExperience);
 
@@ -226,6 +291,7 @@ function bootstrap(): void {
   sceneManager.start();
 
   window.addEventListener('beforeunload', () => {
+    topMenuTween?.kill();
     startTransitionTl?.kill();
     startMenu?.dispose();
     detailView.dispose();
@@ -243,6 +309,7 @@ function bootstrap(): void {
   (window as unknown as Record<string, unknown>).__SBS_STATE__ = {
     isStarted: () => isStarted,
     beginExperience,
+    returnToMenu,
     getSelectedId: () => selectedId,
     isShelterOpen: () => station.shelter.isOpen(),
     selectEquipment,

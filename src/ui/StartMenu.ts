@@ -138,6 +138,45 @@ export class StartMenu {
     return tl;
   }
 
+  /**
+   * Reexibe o Menu Inicial ao voltar da exploração 3D, reabilitando CTA e atalho Enter.
+   */
+  public createEnterTimeline(): gsap.core.Timeline {
+    this.introTl?.kill();
+    this.started = false;
+    this.startBtn.disabled = false;
+    this.overlayEl.style.display = 'flex';
+    this.overlayEl.style.pointerEvents = 'auto';
+    this.overlayEl.setAttribute('aria-hidden', 'false');
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keydown', this.handleKeyDown);
+
+    const items = this.q('.start-anim');
+    const dur = this.reduceMotion ? 0.01 : 0.48;
+    const tl = gsap.timeline();
+
+    tl.fromTo(
+      this.overlayEl,
+      { opacity: 0 },
+      { opacity: 1, duration: dur * 0.75, ease: 'power2.out' },
+      0
+    ).fromTo(
+      items,
+      { autoAlpha: 0, y: 14 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: dur,
+        stagger: this.reduceMotion ? 0 : 0.055,
+        ease: SBS_EASES.panel,
+      },
+      0.06
+    );
+
+    this.introTl = tl;
+    return tl;
+  }
+
   public dispose(): void {
     this.introTl?.kill();
     this.startBtn.removeEventListener('click', this.handleTrigger);

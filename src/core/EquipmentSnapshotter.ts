@@ -45,14 +45,14 @@ export class EquipmentSnapshotter {
       studioScene.environmentIntensity = 0.85;
     }
 
-    // Iluminação de estúdio técnico em 3 pontos
-    const hemi = new THREE.HemisphereLight(0xcde4ff, 0x263242, 0.95);
+    // Iluminação de estúdio técnico neutro em 3 pontos
+    const hemi = new THREE.HemisphereLight(0xf2f4f7, 0x22252a, 0.98);
     studioScene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ea, 2.35);
+    const keyLight = new THREE.DirectionalLight(0xfff9f0, 2.35);
     studioScene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.95);
+    const rimLight = new THREE.DirectionalLight(0xe5eaf2, 0.9);
     studioScene.add(rimLight);
 
     // Clonar modelo preservando o estado original da cena viva
@@ -199,14 +199,14 @@ export class EquipmentSnapshotter {
         SNAP_H * 0.5,
         SNAP_W * 0.68
       );
-      bgGrad.addColorStop(0, '#162840');
-      bgGrad.addColorStop(0.65, '#0c1829');
-      bgGrad.addColorStop(1, '#070f1b');
+      bgGrad.addColorStop(0, '#1f2328');
+      bgGrad.addColorStop(0.65, '#14171b');
+      bgGrad.addColorStop(1, '#0d0f12');
       outCtx.fillStyle = bgGrad;
       outCtx.fillRect(0, 0, SNAP_W, SNAP_H);
 
-      // Grade técnica sutil de estúdio
-      outCtx.strokeStyle = 'rgba(125, 211, 252, 0.065)';
+      // Grade arquitetônica neutra de estúdio
+      outCtx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
       outCtx.lineWidth = 1;
       for (let gx = 40; gx < SNAP_W; gx += 40) {
         outCtx.beginPath();
@@ -221,8 +221,8 @@ export class EquipmentSnapshotter {
         outCtx.stroke();
       }
 
-      // Eixo central bem discreto
-      outCtx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      // Eixo central neutro bem discreto
+      outCtx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
       outCtx.setLineDash([4, 6]);
       outCtx.beginPath();
       outCtx.moveTo(SNAP_W * 0.5, 18);
@@ -235,14 +235,16 @@ export class EquipmentSnapshotter {
       // Desenhar o render 3D do equipamento por cima do fundo técnico
       outCtx.drawImage(renderCanvas, 0, 0);
 
-      // Etiqueta de canto discreta com o nome da vista
-      outCtx.fillStyle = 'rgba(7, 15, 27, 0.68)';
-      outCtx.fillRect(14, 14, 142, 26);
-      outCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-      outCtx.strokeRect(14, 14, 142, 26);
-      outCtx.fillStyle = '#bae6fd';
-      outCtx.font = '600 11px Inter, sans-serif';
-      outCtx.fillText(angle.label.toUpperCase(), 24, 31);
+      // Placa de canto discreta com o nome da vista (estética industrial coerente)
+      outCtx.fillStyle = 'rgba(15, 17, 20, 0.84)';
+      outCtx.fillRect(14, 14, 152, 26);
+      outCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      outCtx.strokeRect(14, 14, 152, 26);
+      outCtx.fillStyle = '#e0482b';
+      outCtx.fillRect(14, 14, 3, 26);
+      outCtx.fillStyle = '#f2f1ec';
+      outCtx.font = '600 10.5px "IBM Plex Mono", monospace';
+      outCtx.fillText(angle.label.toUpperCase(), 25, 31);
 
       results.push({
         key: angle.key,

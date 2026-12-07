@@ -27,6 +27,8 @@ export class CameraController {
 
   // Estado do Modo Menu (órbita aérea suave e controles travados até "Começar Experiência")
   private menuIdleActive = true;
+  private menuIdlePhaseOffset = 0;
+  private lastElapsed = 0;
   private readonly menuAnchorPos = new THREE.Vector3(...MENU_CAMERA_POSE.position);
   private readonly menuTarget = new THREE.Vector3(...MENU_CAMERA_POSE.target);
   private readonly menuOffset = new THREE.Vector3();
@@ -102,6 +104,47 @@ export class CameraController {
         this.camera,
         {
           fov: HERO_CAMERA_FOV,
+          onUpdate: () => {
+            this.camera.updateProjectionMatrix();
+          },
+        },
+        0
+      );
+
+    this.flightTl = tl;
+    return tl;
+  }
+
+  /**
+   * Transição cinematográfica inversa: trava controles e retorna suavemente
+   * à pose aérea do Menu Inicial (posição + alvo + FOV 45 -> 54), retomando o idle sem salto.
+   */
+  public createReturnToMenuTimeline(): gsap.core.Timeline {
+    this.menuIdleActive = false;
+    this.cancelActiveFlight();
+    this.controls.enabled = false;
+
+    const destPos = this.menuAnchorPos;
+    const destTarget = this.menuTarget;
+    const duration = this.prefersReducedMotion ? 0.01 : 1.35;
+
+    const tl = gsap.timeline({
+      defaults: { duration, ease: 'power3.inOut' },
+      onComplete: () => {
+        if (this.flightTl === tl) {
+          this.flightTl = null;
+        }
+        this.menuIdlePhaseOffset = this.lastElapsed;
+        this.menuIdleActive = true;
+      },
+    });
+
+    tl.to(this.camera.position, { x: destPos.x, y: destPos.y, z: destPos.z }, 0)
+      .to(this.controls.target, { x: destTarget.x, y: destTarget.y, z: destTarget.z }, 0)
+      .to(
+        this.camera,
+        {
+          fov: MENU_CAMERA_FOV,
           onUpdate: () => {
             this.camera.updateProjectionMatrix();
           },
@@ -191,11 +234,14 @@ export class CameraController {
   };
 
   public update(elapsedSeconds: number): void {
+    this.lastElapsed = elapsedSeconds;
+
     if (this.menuIdleActive) {
       if (!this.prefersReducedMotion) {
         // Movimento aéreo lento e contínuo ao redor da estação mantendo o olhar na torre
-        const driftAngle = this.menuBaseAngle + Math.sin(elapsedSeconds * 0.14) * 0.17;
-        const floatY = Math.sin(elapsedSeconds * 0.28) * 0.65;
+        const idleT = elapsedSeconds - this.menuIdlePhaseOffset;
+        const driftAngle = this.menuBaseAngle + Math.sin(idleT * 0.14) * 0.17;
+        const floatY = Math.sin(idleT * 0.28) * 0.65;
         this.camera.position.set(
           this.menuTarget.x + Math.cos(driftAngle) * this.menuRadius,
           this.menuAnchorPos.y + floatY,
