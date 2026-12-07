@@ -42,10 +42,12 @@ export class CameraController {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.068;
     this.controls.rotateSpeed = 0.72;
-    this.controls.zoomSpeed = 0.9;
-    this.controls.panSpeed = 0.65;
-    this.controls.minDistance = 2.4;
-    this.controls.maxDistance = 84;
+    this.controls.zoomSpeed = 0.95;
+    this.controls.panSpeed = 0.85;
+    this.controls.screenSpacePanning = true;
+    this.controls.zoomToCursor = true;
+    this.controls.minDistance = 2.2;
+    this.controls.maxDistance = 105;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
 
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');

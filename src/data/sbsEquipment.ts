@@ -48,16 +48,16 @@ export interface EquipmentSpec {
 }
 
 export const MENU_CAMERA_POSE: CameraPose = {
-  position: [28.0, 20.0, 36.5],
-  target: [-1.2, 18.2, 0.0],
+  position: [34.0, 24.5, 43.5],
+  target: [-1.2, 21.0, 0.0],
 };
 
 export const MENU_CAMERA_FOV = 52;
 export const HERO_CAMERA_FOV = 44;
 
 export const OVERVIEW_POSE: CameraPose = {
-  position: [19.5, 13.8, 25.5],
-  target: [-1.8, 13.0, 0.0],
+  position: [31.0, 23.5, 40.5],
+  target: [-1.4, 20.5, 0.0],
 };
 
 export const HERO_CAMERA_POSE: CameraPose = OVERVIEW_POSE;
@@ -410,8 +410,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [24.0, 20.5, 29.5],
-      target: [0.0, 18.5, 0.0],
+      position: [30.5, 24.0, 39.0],
+      target: [0.0, 21.2, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.14,
     },
