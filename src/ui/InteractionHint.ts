@@ -123,15 +123,18 @@ export class InteractionHint {
   }
 
   /**
-   * Exibe brevemente a micro-dica do interior na 1ª abertura do Gabinete/Abrigo (04).
+   * Exibe brevemente a micro-dica do interior na 1ª abertura do Gabinete (04).
    */
-  public showInteriorHintOnce(delaySeconds = 0.48): void {
+  public showInteriorHintOnce(
+    delaySeconds = 0.48,
+    text = 'Toque no Rack interno para inspecionar'
+  ): void {
     if (this.interiorShownOnce || this.interiorDismissed) return;
     this.interiorShownOnce = true;
 
     this.activeMode = 'interior';
     this.pillEl.classList.add('is-interior-mobile');
-    this.textEl.textContent = 'Toque no Rack ou no Rádio interno para inspecionar';
+    this.textEl.textContent = text;
 
     this.pillTl?.kill();
     this.pillEl.setAttribute('aria-hidden', 'false');

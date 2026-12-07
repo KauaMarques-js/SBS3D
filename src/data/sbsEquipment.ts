@@ -48,16 +48,16 @@ export interface EquipmentSpec {
 }
 
 export const MENU_CAMERA_POSE: CameraPose = {
-  position: [26.5, 17.2, 34.5],
-  target: [-1.8, 14.8, 0.0],
+  position: [24.0, 16.5, 31.5],
+  target: [-1.4, 14.5, 0.0],
 };
 
 export const MENU_CAMERA_FOV = 52;
 export const HERO_CAMERA_FOV = 44;
 
 export const OVERVIEW_POSE: CameraPose = {
-  position: [19.5, 12.2, 25.5],
-  target: [-2.4, 10.5, 0.0],
+  position: [16.5, 11.2, 21.8],
+  target: [-1.8, 10.2, 0.0],
 };
 
 export const HERO_CAMERA_POSE: CameraPose = OVERVIEW_POSE;
@@ -178,8 +178,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: true,
     camera: {
-      position: [-8.15, 2.25, 4.15],
-      target: [-8.35, 1.72, -0.3],
+      position: [-5.85, 1.52, 2.55],
+      target: [-6.35, 1.3, -0.02],
       desktopScreenShift: 0.17,
       mobileScreenShift: 0.14,
     },
@@ -189,27 +189,27 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     index: 2,
     shortName: 'Rádio / ERB BT',
     name: 'RÁDIO / ERB BT',
-    subtitle: 'MÓDULO DE TRANSMISSÃO E RECEPÇÃO — TELTRONIC',
+    subtitle: 'MÓDULO OUTDOOR DE TRANSMISSÃO E RECEPÇÃO — TELTRONIC',
     description:
       'Responsável pela transmissão e recepção de sinais de rádio, garantindo a cobertura e conectividade da rede.',
     detailedOverview:
-      'O módulo Rádio / ERB BT (Teltronic) é o coração de radiofrequência da Estação Rádio Base. Construído em chassi metálico industrial de alta dissipação térmica, realiza modulação, amplificação, recepção e controle dos canais de comunicação crítica. Suas interfaces inferiores vedadas por prensa-cabos conectam simultaneamente a alimentação DC, a fibra óptica de dados e os cabos coaxiais que alimentam a Antena Omni.',
+      'No padrão BT (Baixo Tráfego), o módulo Rádio / ERB BT Teltronic é montado externamente ao lado do gabinete outdoor sobre suporte metálico dedicado. Construído em chassi industrial IP65 de alta dissipação térmica, realiza modulação, amplificação, recepção e controle dos canais de rádio em campo aberto, conectando-se diretamente ao Gabinete (energia e link) e aos cabos coaxiais que sobem pela torre até a Antena Omni.',
     highlights: [
-      'Chassi metálico industrial cinza-claro com grau de proteção contra poeira e umidade e fechos laterais de pressão.',
+      'Chassi metálico outdoor IP65 cinza-claro montado em suporte metálico dedicado sobre a base de concreto.',
       'Aletas verticais extrudadas nas duas laterais para dissipação térmica passiva em operação contínua 24/7.',
-      'Painel inferior equipado com prensa-cabos dedicados para Energia DC, RF Antena 1/2 e Fibra Óptica/Ethernet.',
-      'Integração direta ao Rack Interno (alimentação e link) e à janela de passagem coaxial rumo ao topo da torre.',
+      'Prensa-cabos inferiores vedados para alimentação DC, fibra óptica/dados e 2 jumpers coaxiais RF.',
+      'Acesso direto pelo lado externo no padrão BT, interligado ao Gabinete (04) e ao esteiramento da torre (06).',
     ],
     technicalSpecs: [
-      { label: 'Fabricante / Modelo', value: 'Teltronic — Módulo ERB BT' },
+      { label: 'Fabricante / Modelo', value: 'Teltronic — Módulo Outdoor ERB BT' },
       { label: 'Função Principal', value: 'Transmissão, recepção e controle RF' },
       { label: 'Refrigeração', value: 'Aletas laterais de dissipação térmica' },
-      { label: 'Alimentação', value: '48V DC protegida via Rack Interno' },
+      { label: 'Montagem BT', value: 'Suporte metálico externo ao lado do 04' },
       { label: 'Portas Inferiores', value: 'DC PWR, 2× RF Coax, Fibra / Ethernet' },
-      { label: 'Operação', value: 'Contínua 24/7 em missão crítica' },
+      { label: 'Operação', value: 'Contínua 24/7 em campo aberto (IP65)' },
     ],
     integration:
-      'Instalado dentro do Gabinete / Abrigo (04), alimentado pelo Rack Interno (02) e ligado por cabos coaxiais de baixa perda que atravessam a janela de passagem e sobem pela torre (06) até a Antena Omni (01).',
+      'Montado externamente ao lado do Gabinete Outdoor (04), alimentado pelo Rack Interno (02) e ligado por cabos coaxiais enxutos que sobem pela torre (06) até a Antena Omni (01).',
     connectedTo: ['02', '04', '01'],
     snapshotAngles: [
       {
@@ -222,22 +222,22 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       {
         key: 'side',
         label: 'Vista Lateral',
-        caption: 'Perfil lateral destacando o conjunto de aletas verticais de dissipação térmica e fechos de pressão.',
+        caption: 'Perfil lateral destacando o conjunto de aletas verticais de dissipação térmica, suporte H-frame e fechos.',
         direction: [1.0, 0.06, 0.14],
         distanceFactor: 2.35,
       },
       {
         key: 'detail',
         label: 'Perspectiva 3/4',
-        caption: 'Vista tridimensional mostrando o chassi sobre pedestal, prensa-cabos inferiores e saída dos jumpers RF/DC/fibra.',
+        caption: 'Vista tridimensional mostrando o chassi outdoor no pedestal metálico e a saída dos jumpers RF/DC/fibra.',
         direction: [0.66, 0.22, 0.78],
         distanceFactor: 2.3,
       },
     ],
-    opensShelter: true,
+    opensShelter: false,
     camera: {
-      position: [-5.55, 2.15, 3.85],
-      target: [-5.95, 1.68, -0.25],
+      position: [-4.15, 1.62, 2.65],
+      target: [-4.65, 1.48, 0.04],
       desktopScreenShift: 0.17,
       mobileScreenShift: 0.14,
     },
@@ -245,57 +245,57 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
   {
     id: '04',
     index: 3,
-    shortName: 'Gabinete / Abrigo',
-    name: 'GABINETE / ABRIGO TÉCNICO',
-    subtitle: 'CONTAINER DE PROTEÇÃO — BASE DA TORRE',
+    shortName: 'Gabinete Outdoor',
+    name: 'GABINETE INTERNO',
+    subtitle: 'GABINETE OUTDOOR COMPACTO — PADRÃO BT',
     description:
-      'Acomoda os principais equipamentos eletrônicos responsáveis pelo processamento, controle e distribuição dos sinais.',
+      'Acomoda os principais equipamentos eletrônicos responsáveis pelo processamento, controle e distribuição dos sinais. Com a porta aberta, clique no Rack Interno (02) para inspecioná-lo.',
     detailedOverview:
-      'O Gabinete / Abrigo Técnico (container metálico estruturado) cria um ambiente seguro, vedado e climatizado em campo aberto para abrigar os ativos eletrônicos sensíveis da SBS. Montado sobre base elevada de concreto para proteção contra alagamentos, dispõe de grade articulada de segurança, luminária blindada, ar-condicionado dedicado, ramal de entrada elétrica e janela de passagem (waveguide boot) vedada para entrada dos cabos coaxiais.',
+      'No padrão BT (Baixo Tráfego), o Gabinete Outdoor Compacto substitui o abrigo de grande porte por um armário metálico industrial (~1,88m) vedado e apoiado sobre pedestal elevado de concreto. Equipado com venezianas de ventilação, borracha de vedação perimetral, fechadura industrial e alimentação subterrânea vinda do padrão de entrada rural, protege o Rack Interno (disjuntores, link e baterias) contra chuva, poeira e calor em campo aberto.',
     highlights: [
-      'Container metálico corrugado de alta rigidez estrutural com cantoneiras ISO e tratamento contra intempéries.',
-      'Segurança física reforçada com porta metálica, grade articulada de aço e luminária blindada na entrada.',
-      'Janela de passagem (boot) na lateral direita com borrachas de vedação e coifa de chuva para os 6 cabos coaxiais.',
-      'Climatização dedicada (condensadora externa) e mastro de entrada elétrica com aterramento integrado.',
+      'Armário metálico outdoor industrial cinza-claro (~1,88m) sobre pedestal elevado de concreto no pátio britado.',
+      'Porta frontal articulada com borracha de vedação, fechadura industrial e abertura suave para inspeção.',
+      'Venezianas frontais e laterais de ventilação passiva + pingadeira superior contra chuva.',
+      'Recebe alimentação subterrânea do padrão rural e interliga energia DC e dados ao módulo Teltronic (03) ao lado.',
     ],
     technicalSpecs: [
-      { label: 'Estrutura', value: 'Container metálico corrugado bege-oliva' },
-      { label: 'Fundação', value: 'Base elevada de concreto + degraus' },
-      { label: 'Segurança Física', value: 'Porta de aço + grade articulada' },
-      { label: 'Passagem de Cabos', value: 'Janela waveguide boot (6 entradas vedadas)' },
-      { label: 'Climatização', value: 'Unidade condensadora split lateral' },
-      { label: 'Equipamentos Internos', value: 'Rack Interno (02) e Rádio ERB BT (03)' },
+      { label: 'Tipo / Porte', value: 'Gabinete Outdoor Compacto — Padrão BT' },
+      { label: 'Fundação', value: 'Pedestal elevado em concreto armado' },
+      { label: 'Proteção Física', value: 'Chapa metálica IP55 + vedação e fechadura' },
+      { label: 'Ventilação', value: 'Venezianas frontais e laterais + pingadeira' },
+      { label: 'Entrada Elétrica', value: 'Eletroduto subterrâneo do padrão rural' },
+      { label: 'Conteúdo Interno', value: 'Rack Interno 19" (02) com baterias e QDC' },
     ],
     integration:
-      'Instalado sobre base de concreto ao lado da torre (06), recebe o esteiramento horizontal de cabos pela janela de passagem (boot) e protege o Rack Interno (02) e o Rádio / ERB BT (03) contra intempéries.',
+      'Instalado sobre pedestal de concreto ao lado da torre (06), abriga o Rack Interno (02) e interliga energia protegida e dados ao módulo Rádio / ERB BT (03) montado ao lado.',
     connectedTo: ['02', '03', '06'],
     snapshotAngles: [
       {
         key: 'front',
         label: 'Vista Frontal',
-        caption: 'Fachada principal do container corrugado com degraus de concreto, grade articulada e luminária blindada.',
-        direction: [0.0, 0.08, 1.0],
+        caption: 'Porta frontal do gabinete outdoor compacto com venezianas, placa técnica, vedação e fechadura industrial.',
+        direction: [0.0, 0.06, 1.0],
         distanceFactor: 2.35,
       },
       {
         key: 'side',
         label: 'Vista Lateral',
-        caption: 'Lateral voltada para a torre mostrando a janela de passagem (boot) com coifa e 6 borrachas de vedação RF.',
-        direction: [1.0, 0.14, 0.16],
+        caption: 'Perfil lateral mostrando a profundidade do gabinete, veneziana superior e apoio sobre o pedestal de concreto.',
+        direction: [1.0, 0.1, 0.16],
         distanceFactor: 2.35,
       },
       {
         key: 'detail',
         label: 'Perspectiva 3/4',
-        caption: 'Visão externa completa evidenciando a unidade de ar-condicionado, mastro elétrico e base de concreto.',
-        direction: [-0.72, 0.3, 0.76],
+        caption: 'Visão externa completa do gabinete outdoor BT com pingadeira superior e porta levemente entreaberta.',
+        direction: [-0.68, 0.26, 0.78],
         distanceFactor: 2.35,
       },
     ],
     opensShelter: true,
     camera: {
-      position: [-6.8, 3.35, 8.8],
-      target: [-7.2, 1.85, -0.1],
+      position: [-5.35, 1.92, 4.35],
+      target: [-6.15, 1.28, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },

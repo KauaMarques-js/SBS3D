@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
+import { ACTIVE_SITE_TIER, SiteTier, getActiveSiteConfig } from '../presets/siteConfig';
 
 export interface TowerBuildResult {
   group: THREE.Group;
@@ -10,9 +11,15 @@ export interface TowerBuildResult {
  * [06] TORRE DE TRANSMISSÃO
  * Torre autoportante treliçada em aço (seções alternadas laranja-sinalização e branco desgastado),
  * chapas de ligação, plataformas intermediárias com guarda-corpo, escada marinheiro com gaiola,
- * esteiramento vertical + horizontal de cabos coaxiais com abraçadeiras, para-raios e balizamento.
+ * esteiramento vertical + horizontal proporcional ao porte (BT enxuto ou MT/AT),
+ * para-raios acima de todas as antenas e luz de balizamento.
  */
-export function buildTorreTransmissao(pbr: PBRLibrary): TowerBuildResult {
+export function buildTorreTransmissao(
+  pbr: PBRLibrary,
+  tier: SiteTier = ACTIVE_SITE_TIER
+): TowerBuildResult {
+  const cfg = getActiveSiteConfig(tier);
+  const isBT = tier === 'BT';
   const group = new THREE.Group();
   group.name = 'Equipment_06_TorreTransmissao';
 
@@ -232,121 +239,127 @@ export function buildTorreTransmissao(pbr: PBRLibrary): TowerBuildResult {
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Esteiramento Vertical + Feixe Denso de 6 Cabos Coaxiais + Abraçadeiras
+  // 4. Esteiramento Vertical + Feixe Coaxial Proporcional (BT: 2 cabos enxutos / MT: 6 cabos)
   // ---------------------------------------------------------------------------
   const trayX = -0.34;
+  const trayHalfW = isBT ? 0.17 : 0.34;
   group.add(
     createStrut(
-      new THREE.Vector3(trayX, 0.56, -0.34),
-      new THREE.Vector3(trayX, ladderTopY - 0.4, -0.34),
-      0.028,
+      new THREE.Vector3(trayX, 0.56, -trayHalfW),
+      new THREE.Vector3(trayX, ladderTopY - 0.4, -trayHalfW),
+      isBT ? 0.022 : 0.028,
       pbr.darkSteel,
       6
     )
   );
   group.add(
     createStrut(
-      new THREE.Vector3(trayX, 0.56, 0.34),
-      new THREE.Vector3(trayX, ladderTopY - 0.4, 0.34),
-      0.028,
+      new THREE.Vector3(trayX, 0.56, trayHalfW),
+      new THREE.Vector3(trayX, ladderTopY - 0.4, trayHalfW),
+      isBT ? 0.022 : 0.028,
       pbr.darkSteel,
       6
     )
   );
 
   // Travessas da esteira vertical + abraçadeiras de fixação dos cabos (InstancedMesh)
-  const clampCount = Math.floor((ladderTopY - 3.0) / 1.1);
-  const clampGeo = new THREE.BoxGeometry(0.11, 0.045, 0.72);
+  const clampCount = Math.floor((ladderTopY - 3.0) / 1.15);
+  const clampGeo = new THREE.BoxGeometry(0.09, 0.04, trayHalfW * 2.15);
   const clamps = new THREE.InstancedMesh(clampGeo, pbr.galvanized, clampCount);
   for (let i = 0; i < clampCount; i++) {
-    rDummy.position.set(trayX - 0.04, 3.2 + i * 1.1, 0);
+    rDummy.position.set(trayX - 0.04, 3.2 + i * 1.15, 0);
     rDummy.rotation.set(0, 0, 0);
     rDummy.updateMatrix();
     clamps.setMatrixAt(i, rDummy.matrix);
   }
   group.add(clamps);
 
-  // Feixe de 6 cabos coaxiais pretos (descem da torre e curvam suavemente até o abrigo)
-  const yBridge = 2.58;
-  const shelterRightWallX = -4.55;
+  const yBridge = cfg.bridgeHeight;
+  const bridgeEndX = isBT ? -4.1 : cfg.bridgeEndX;
+  const cableCount = cfg.coaxCableCount;
+  const cableRadius = isBT ? 0.028 : 0.042;
+  const cableSpacing = isBT ? 0.12 : 0.105;
 
-  for (let c = 0; c < 6; c++) {
-    const zOff = (c - 2.5) * 0.105;
-    // Trecho vertical principal (do topo até a curva de transição y = 4.4)
+  for (let c = 0; c < cableCount; c++) {
+    const zOff = (c - (cableCount - 1) * 0.5) * cableSpacing;
+    const curveStartY = yBridge + 1.55;
+    const vLen = ladderTopY - curveStartY - 0.35;
     const vCable = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.042, ladderTopY - 4.7, 8),
+      new THREE.CylinderGeometry(cableRadius, cableRadius, vLen, 7),
       pbr.blackCable
     );
-    vCable.position.set(trayX - 0.07, 4.4 + (ladderTopY - 4.7) * 0.5, zOff);
+    vCable.position.set(trayX - 0.06, curveStartY + vLen * 0.5, zOff);
     vCable.castShadow = true;
     group.add(vCable);
 
-    // Curva realista de raio mínimo de curvatura -> esteiramento horizontal -> boot do abrigo
+    // Curva natural até o esteiramento horizontal -> módulo Teltronic (BT) ou boot do container (MT)
     group.add(
       createCable(
         [
-          new THREE.Vector3(trayX - 0.07, 4.55, zOff),
-          new THREE.Vector3(trayX - 0.16, 3.25, zOff),
-          new THREE.Vector3(trayX - 0.65, yBridge + 0.14, zOff),
-          new THREE.Vector3(-2.45, yBridge + 0.1, zOff),
-          new THREE.Vector3(shelterRightWallX + 0.1, yBridge + 0.08, zOff),
+          new THREE.Vector3(trayX - 0.06, curveStartY + 0.1, zOff),
+          new THREE.Vector3(trayX - 0.14, yBridge + 0.52, zOff),
+          new THREE.Vector3(trayX - 0.62, yBridge + 0.08, zOff),
+          new THREE.Vector3((trayX + bridgeEndX) * 0.5, yBridge + 0.06, zOff),
+          new THREE.Vector3(bridgeEndX, yBridge + 0.02, zOff),
         ],
-        0.042,
+        cableRadius,
         pbr.blackCable,
-        22,
+        20,
         7
       )
     );
   }
 
-  // Esteiramento Horizontal (Ponte de Cabos Torre -> Abrigo)
-  [-1.9, -3.45].forEach((sx) => {
-    group.add(createStrut(new THREE.Vector3(sx, 0.08, -0.42), new THREE.Vector3(sx, yBridge, -0.42), 0.045, pbr.galvanized, 8));
-    group.add(createStrut(new THREE.Vector3(sx, 0.08, 0.42), new THREE.Vector3(sx, yBridge, 0.42), 0.045, pbr.galvanized, 8));
-    // Travessa de apoio
-    group.add(createStrut(new THREE.Vector3(sx, yBridge - 0.06, -0.46), new THREE.Vector3(sx, yBridge - 0.06, 0.46), 0.036, pbr.galvanized, 6));
-    // Pequenas sapatas de concreto da ponte
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 1.15), pbr.concrete);
-    foot.position.set(sx, 0.12, 0);
+  // Esteiramento Horizontal (Ponte de Cabos Torre -> ERB BT ou Abrigo MT)
+  const bridgeHalfW = isBT ? 0.2 : 0.42;
+  const bridgeStanchions = isBT ? [-2.2, -3.7] : [-1.9, -3.45];
+  bridgeStanchions.forEach((sx) => {
+    group.add(createStrut(new THREE.Vector3(sx, 0.08, -bridgeHalfW), new THREE.Vector3(sx, yBridge, -bridgeHalfW), 0.036, pbr.galvanized, 7));
+    group.add(createStrut(new THREE.Vector3(sx, 0.08, bridgeHalfW), new THREE.Vector3(sx, yBridge, bridgeHalfW), 0.036, pbr.galvanized, 7));
+    group.add(createStrut(new THREE.Vector3(sx, yBridge - 0.05, -bridgeHalfW - 0.04), new THREE.Vector3(sx, yBridge - 0.05, bridgeHalfW + 0.04), 0.028, pbr.galvanized, 6));
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, bridgeHalfW * 2.4), pbr.concrete);
+    foot.position.set(sx, 0.09, 0);
     foot.receiveShadow = true;
     group.add(foot);
   });
 
-  // Longarinas horizontais da esteira + travessas
-  group.add(createStrut(new THREE.Vector3(trayX, yBridge, -0.42), new THREE.Vector3(shelterRightWallX, yBridge, -0.42), 0.04, pbr.galvanized, 6));
-  group.add(createStrut(new THREE.Vector3(trayX, yBridge, 0.42), new THREE.Vector3(shelterRightWallX, yBridge, 0.42), 0.04, pbr.galvanized, 6));
-  for (let bx = -0.8; bx >= -4.3; bx -= 0.45) {
-    group.add(createStrut(new THREE.Vector3(bx, yBridge, -0.42), new THREE.Vector3(bx, yBridge, 0.42), 0.016, pbr.galvanized, 5));
+  group.add(createStrut(new THREE.Vector3(trayX, yBridge, -bridgeHalfW), new THREE.Vector3(bridgeEndX, yBridge, -bridgeHalfW), 0.03, pbr.galvanized, 6));
+  group.add(createStrut(new THREE.Vector3(trayX, yBridge, bridgeHalfW), new THREE.Vector3(bridgeEndX, yBridge, bridgeHalfW), 0.03, pbr.galvanized, 6));
+  for (let bx = -0.8; bx >= bridgeEndX + 0.2; bx -= 0.45) {
+    group.add(createStrut(new THREE.Vector3(bx, yBridge, -bridgeHalfW), new THREE.Vector3(bx, yBridge, bridgeHalfW), 0.014, pbr.galvanized, 5));
   }
 
   // ---------------------------------------------------------------------------
-  // 5. Para-raios Franklin + Balizamento Aeronáutico no Ápice
+  // 5. Para-raios Franklin claramente ACIMA das Antenas Omni (y=34.72) e do Balizador
   // ---------------------------------------------------------------------------
-  const apexY = baseY + totalH;
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.055, 2.55, 10), pbr.galvanized);
-  mast.position.y = apexY + 1.28;
+  const apexY = baseY + totalH; // 31.80
+  const mastH = 4.55; // Topo do mastro em 36.35 (+1.63m acima do topo das Omnis!)
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.055, mastH, 10), pbr.galvanized);
+  mast.position.y = apexY + mastH * 0.5;
   mast.castShadow = true;
   group.add(mast);
 
-  // Captor Franklin com 3 pontas em cobre
+  // Captor Franklin com 3 pontas em cobre no ponto mais alto de toda a estação (y = 36.78)
+  const franklinY = apexY + mastH;
   const franklinBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8), pbr.copperBusbar);
-  franklinBase.position.y = apexY + 2.55;
+  franklinBase.position.y = franklinY;
   group.add(franklinBase);
   for (let f = 0; f < 3; f++) {
     const a = (f / 3) * Math.PI * 2;
-    const tipStart = new THREE.Vector3(0, apexY + 2.58, 0);
-    const tipEnd = new THREE.Vector3(Math.cos(a) * 0.16, apexY + 2.95, Math.sin(a) * 0.16);
+    const tipStart = new THREE.Vector3(0, franklinY + 0.04, 0);
+    const tipEnd = new THREE.Vector3(Math.cos(a) * 0.16, franklinY + 0.44, Math.sin(a) * 0.16);
     group.add(createStrut(tipStart, tipEnd, 0.011, pbr.copperBusbar, 5));
   }
 
-  // Braço lateral para luz balizadora aeronáutica dupla
-  group.add(createStrut(new THREE.Vector3(0, apexY + 2.05, 0), new THREE.Vector3(0.42, apexY + 2.05, 0), 0.02, pbr.galvanized, 6));
-  const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 12), pbr.darkSteel);
-  beaconBase.position.set(0.42, apexY + 2.08, 0);
+  // Luz balizadora aeronáutica protegida dentro do cone do para-raios (y = 35.15)
+  const beaconY = apexY + 3.2;
+  group.add(createStrut(new THREE.Vector3(0, beaconY, 0), new THREE.Vector3(0.42, beaconY, 0), 0.02, pbr.galvanized, 6));
+  const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 12), pbr.darkSteel);
+  beaconBase.position.set(0.42, beaconY + 0.03, 0);
   group.add(beaconBase);
 
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), pbr.beaconRed.clone());
-  beacon.position.set(0.42, apexY + 2.24, 0);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), pbr.beaconRed.clone());
+  beacon.position.set(0.42, beaconY + 0.18, 0);
   group.add(beacon);
 
   // Hitbox estrutural limpa no corpo da treliça (evita que o clique "passe" pelos vãos vazios da torre)

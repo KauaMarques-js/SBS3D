@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable } from '../materials/pbrLibrary';
+import { SiteTier } from '../presets/siteConfig';
 import { SHELTER_ORIGIN } from './GabineteAbrigo';
+import { BT_CABINET_ORIGIN } from './variants/bt/GabineteOutdoorBT';
 
 export interface RackBuildResult {
   group: THREE.Group;
@@ -8,16 +10,24 @@ export interface RackBuildResult {
 }
 
 /**
- * [02] RACK INTERNO (19" dentro do Gabinete / Abrigo Técnico)
- * - Estrutura 19" com perfis perfurados e trilhos metálicos laterais
- * - Topo: Quadro de DISJUNTORES com trilho DIN, 8 disjuntores (alavancas azuis/pretas) e chicote
+ * [02] RACK INTERNO (19" dentro do Gabinete / Abrigo)
+ * - Adapta escala e posicionamento automaticamente para BT (dentro do Gabinete Outdoor Compacto)
+ *   ou MT/AT (dentro do Container Abrigo).
+ * - Topo: Quadro de DISJUNTORES com trilho DIN, 8 disjuntores (alavancas azuis/pretas) e controlador
  * - Meio: Equipamento de LINK de rede (switch/roteador + patch panel, patch cords e LEDs discretos)
  * - Base: Banco de BATERIAS estacionárias com bornes, barramentos de cobre/chumbo e cabos vermelho/preto
  */
-export function buildRackInterno(pbr: PBRLibrary): RackBuildResult {
+export function buildRackInterno(pbr: PBRLibrary, tier: SiteTier = 'BT'): RackBuildResult {
   const group = new THREE.Group();
   group.name = 'Equipment_02_RackInterno';
-  group.position.set(SHELTER_ORIGIN.x - 1.12, SHELTER_ORIGIN.y + 0.1, SHELTER_ORIGIN.z - 0.34);
+
+  if (tier === 'BT') {
+    // Encaixe exato no interior do Gabinete Outdoor Compacto (1.08 x 1.88 x 0.88m)
+    group.position.set(BT_CABINET_ORIGIN.x, BT_CABINET_ORIGIN.y + 0.12, BT_CABINET_ORIGIN.z - 0.04);
+    group.scale.set(0.64, 0.74, 0.74);
+  } else {
+    group.position.set(SHELTER_ORIGIN.x - 1.12, SHELTER_ORIGIN.y + 0.1, SHELTER_ORIGIN.z - 0.34);
+  }
 
   const leds: Array<{ mesh: THREE.Mesh; speed: number; phase: number }> = [];
 

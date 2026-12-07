@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { EquipmentId } from '../data/sbsEquipment';
 import { PBRLibrary } from '../materials/pbrLibrary';
+import { ACTIVE_SITE_TIER, SiteTier } from '../presets/siteConfig';
 import { buildAntenaOmni } from './AntenaOmni';
-import { ShelterController, buildGabineteAbrigo } from './GabineteAbrigo';
-import { buildRackInterno } from './RackInterno';
+import type { ShelterController } from './GabineteAbrigo';
 import { buildRadioEnlace } from './RadioEnlace';
-import { buildRadioErbTeltronic } from './RadioErbTeltronic';
 import { buildTorreTransmissao } from './TorreTransmissao';
+import { buildGroundVariantBT } from './variants/bt';
+import { buildGroundVariantMT } from './variants/mt';
 
 export interface BlinkingIndicator {
   mesh: THREE.Mesh;
@@ -33,22 +34,24 @@ function tagEquipmentMeshes(group: THREE.Group, id: EquipmentId): void {
 }
 
 /**
- * Montagem integrada da Estação Rádio Base (SBS) respeitando encaixes físicos reais
- * entre Torre (06), Antena Omni (01), Rádio Enlace (05), Gabinete/Abrigo (04),
- * Rack Interno (02) e Rádio / ERB BT Teltronic (03).
+ * Montagem integrada da Estação Rádio Base (SBS) com suporte às variantes BT / MT / AT:
+ * - BT (ativa): Gabinete Outdoor Compacto (04), Rack Interno ajustado (02), Teltronic externo (03),
+ *   esteiramento coaxial enxuto e torre completa (06 / 01 / 05).
+ * - MT / AT (preservadas): Container Abrigo amplo + equipamentos internos.
  */
 export function buildSBSStation(
   pbr: PBRLibrary,
-  remoteDishTarget: THREE.Vector3
+  remoteDishTarget: THREE.Vector3,
+  tier: SiteTier = ACTIVE_SITE_TIER
 ): SBSAssembly {
   const root = new THREE.Group();
-  root.name = 'SBS_Complete_Station';
+  root.name = `SBS_Station_${tier}`;
 
   const equipmentGroups = new Map<EquipmentId, THREE.Group>();
   const indicators: BlinkingIndicator[] = [];
 
-  // 06 — Torre de Transmissão + Esteiramento Vertical/Horizontal
-  const tower = buildTorreTransmissao(pbr);
+  // 06 — Torre de Transmissão + Esteiramento compatível com o porte (BT/MT/AT)
+  const tower = buildTorreTransmissao(pbr, tier);
   tagEquipmentMeshes(tower.group, '06');
   equipmentGroups.set('06', tower.group);
   root.add(tower.group);
@@ -72,18 +75,20 @@ export function buildSBSStation(
   equipmentGroups.set('05', enlace);
   root.add(enlace);
 
-  // 04 — Gabinete / Abrigo Técnico (Container com cutaway animado)
-  const shelter = buildGabineteAbrigo(pbr);
-  tagEquipmentMeshes(shelter.group, '04');
-  equipmentGroups.set('04', shelter.group);
-  root.add(shelter.group);
+  // Conjunto de solo conforme a variante (BT compacto vs MT/AT container preservado)
+  const groundVariant =
+    tier === 'BT' ? buildGroundVariantBT(pbr) : buildGroundVariantMT(pbr);
 
-  // 02 — Rack Interno (dentro do abrigo, à esquerda)
-  const rack = buildRackInterno(pbr);
-  tagEquipmentMeshes(rack.group, '02');
-  equipmentGroups.set('02', rack.group);
-  root.add(rack.group);
-  rack.leds.forEach((l) => {
+  // 04 — Gabinete Outdoor Compacto (BT) ou Container Abrigo (MT/AT)
+  tagEquipmentMeshes(groundVariant.shelter.group, '04');
+  equipmentGroups.set('04', groundVariant.shelter.group);
+  root.add(groundVariant.shelter.group);
+
+  // 02 — Rack Interno
+  tagEquipmentMeshes(groundVariant.rackGroup, '02');
+  equipmentGroups.set('02', groundVariant.rackGroup);
+  root.add(groundVariant.rackGroup);
+  groundVariant.rackLeds.forEach((l) => {
     indicators.push({
       mesh: l.mesh,
       speed: l.speed,
@@ -93,19 +98,22 @@ export function buildSBSStation(
     });
   });
 
-  // 03 — Rádio / ERB BT Teltronic (dentro do abrigo, à direita)
-  const erb = buildRadioErbTeltronic(pbr);
-  tagEquipmentMeshes(erb, '03');
-  equipmentGroups.set('03', erb);
-  root.add(erb);
+  // 03 — Rádio / ERB BT Teltronic
+  tagEquipmentMeshes(groundVariant.erbGroup, '03');
+  equipmentGroups.set('03', groundVariant.erbGroup);
+  root.add(groundVariant.erbGroup);
+
+  if (groundVariant.extraGroup) {
+    root.add(groundVariant.extraGroup);
+  }
 
   return {
     root,
     equipmentGroups,
-    shelter,
+    shelter: groundVariant.shelter,
     indicators,
     dispose() {
-      shelter.dispose();
+      groundVariant.shelter.dispose();
     },
   };
 }

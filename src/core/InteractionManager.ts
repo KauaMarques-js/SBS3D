@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { EquipmentId } from '../data/sbsEquipment';
+import { getActiveSiteConfig } from '../presets/siteConfig';
 
 export interface InteractionCallbacks {
   onSelect: (id: EquipmentId) => void;
@@ -134,17 +135,19 @@ export class InteractionManager {
     const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
 
     const shelterOpen = this.callbacks.isShelterOpen();
+    const externalTeltronic = getActiveSiteConfig().externalTeltronic;
+    const isInternalId = (eqId: EquipmentId | undefined): boolean =>
+      eqId === '02' || (!externalTeltronic && eqId === '03');
 
     // Filtrar malhas com ignoreRaycast (ex: parede frontal oculta no cutaway)
     const validHits = hits.filter((h) => !h.object.userData.ignoreRaycast);
     if (validHits.length === 0) return null;
 
-    // 1. Prioridade máxima: equipamentos internos (02 e 03) quando o abrigo está aberto
+    // 1. Prioridade máxima: equipamentos internos (02 no BT; 02 e 03 no MT) quando o gabinete está aberto
     if (shelterOpen) {
-      const internalHit = validHits.find((h) => {
-        const eqId = h.object.userData.equipmentId as EquipmentId | undefined;
-        return eqId === '02' || eqId === '03';
-      });
+      const internalHit = validHits.find((h) =>
+        isInternalId(h.object.userData.equipmentId as EquipmentId | undefined)
+      );
       if (internalHit) {
         return internalHit.object.userData.equipmentId as EquipmentId;
       }
@@ -158,17 +161,16 @@ export class InteractionManager {
     });
     if (mountedAntennaHit) {
       const firstId = validHits[0].object.userData.equipmentId as EquipmentId | undefined;
-      // Só cede se o objeto na frente NÃO for a torre (ex: o abrigo 04 na frente da câmera)
       if (!firstId || firstId === '06' || firstId === '01' || firstId === '05') {
         return mountedAntennaHit.object.userData.equipmentId as EquipmentId;
       }
     }
 
-    // 3. Demais equipamentos (04 Gabinete ou 06 Torre)
+    // 3. Demais equipamentos (03 Teltronic externo no BT, 04 Gabinete ou 06 Torre)
     for (const hit of validHits) {
       const eqId = hit.object.userData.equipmentId as EquipmentId | undefined;
       if (!eqId) continue;
-      if (!shelterOpen && (eqId === '02' || eqId === '03')) {
+      if (!shelterOpen && isInternalId(eqId)) {
         return '04';
       }
       return eqId;

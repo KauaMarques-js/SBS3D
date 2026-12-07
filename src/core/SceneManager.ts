@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 export type FrameCallback = (elapsedSeconds: number, deltaSeconds: number) => void;
 
-const HORIZON_COLOR = new THREE.Color(0xd8e6f0);
-const MID_SKY_COLOR = new THREE.Color(0x6fa8dc);
-const ZENITH_COLOR = new THREE.Color(0x3b78b8);
+const HORIZON_COLOR = new THREE.Color(0xdfeef8);
+const MID_SKY_COLOR = new THREE.Color(0x78b5e8);
+const ZENITH_COLOR = new THREE.Color(0x4b8fd4);
 const GROUND_BOUNCE_COLOR = new THREE.Color(0x6b704c);
 
 function createSkyDomeMesh(
@@ -134,8 +134,8 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = HORIZON_COLOR.clone();
-    // Neblina atmosférica suave exatamente na cor do horizonte (#d8e6f0)
-    this.scene.fog = new THREE.FogExp2(HORIZON_COLOR.getHex(), 0.0031);
+    // Neblina atmosférica suave exatamente na cor do horizonte ensolarado (#dfeef8)
+    this.scene.fog = new THREE.FogExp2(HORIZON_COLOR.getHex(), 0.0028);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;

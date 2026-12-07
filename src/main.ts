@@ -11,6 +11,7 @@ import { buildTerrainAndYard } from './environment/TerrainAndYard';
 import { buildVegetation } from './environment/Vegetation';
 import { createPBRLibrary } from './materials/pbrLibrary';
 import { buildSBSStation } from './models';
+import { ACTIVE_SITE_TIER, getActiveSiteConfig } from './presets/siteConfig';
 import { EquipmentDetailView } from './ui/EquipmentDetailView';
 import { EquipmentModal } from './ui/EquipmentModal';
 import { InteractionHint } from './ui/InteractionHint';
@@ -46,15 +47,16 @@ function bootstrap(): void {
   const sceneManager = new SceneManager(container, onFirstFrame);
   const pbr = createPBRLibrary(sceneManager.renderer.capabilities.getMaxAnisotropy());
 
-  // 2. Ambiente em campo aberto
-  const env = buildTerrainAndYard(pbr);
+  // 2. Ambiente em campo aberto (conforme variante ativa BT / MT / AT)
+  const siteConfig = getActiveSiteConfig(ACTIVE_SITE_TIER);
+  const env = buildTerrainAndYard(pbr, ACTIVE_SITE_TIER);
   sceneManager.scene.add(env.group);
 
   const vegetation = buildVegetation();
   sceneManager.scene.add(vegetation.group);
 
   // 3. Montagem integrada dos 6 equipamentos da SBS
-  const station = buildSBSStation(pbr, env.remoteDishTarget);
+  const station = buildSBSStation(pbr, env.remoteDishTarget, ACTIVE_SITE_TIER);
   sceneManager.scene.add(station.root);
 
   const snapshotter = new EquipmentSnapshotter(
@@ -125,7 +127,7 @@ function bootstrap(): void {
     interactionHint.hideHoverTooltip();
     interactionHint.markFirstInteraction();
 
-    if (id === '02' || id === '03') {
+    if (id === '02' || (!siteConfig.externalTeltronic && id === '03')) {
       interactionHint.markInteriorInteraction();
     }
 
@@ -137,8 +139,14 @@ function bootstrap(): void {
 
       if (id === '04' && wasClosed && !shelterInteriorDiscovered) {
         shelterInteriorDiscovered = true;
-        interactionHint.showInteriorHintOnce(0.5);
-        interaction?.playDiscoveryWave(['02', '03'], 0.56);
+        const hintMsg = siteConfig.externalTeltronic
+          ? 'Toque no Rack interno para inspecionar'
+          : 'Toque no Rack ou no Rádio interno para inspecionar';
+        interactionHint.showInteriorHintOnce(0.5, hintMsg);
+        interaction?.playDiscoveryWave(
+          siteConfig.externalTeltronic ? ['02'] : ['02', '03'],
+          0.56
+        );
       }
     } else {
       interactionHint.hideInteriorHintIfActive();
@@ -187,7 +195,12 @@ function bootstrap(): void {
         isStarted = true;
         interaction?.setEnabled(true);
         interactionHint.showInitialHint(0.2);
-        interaction?.playDiscoveryWave(['04', '06', '05', '01'], 0.25);
+        interaction?.playDiscoveryWave(
+          siteConfig.externalTeltronic
+            ? ['04', '03', '06', '05', '01']
+            : ['04', '06', '05', '01'],
+          0.25
+        );
       },
     });
 
