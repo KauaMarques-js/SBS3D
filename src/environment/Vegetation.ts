@@ -223,62 +223,67 @@ function createRadialShadowAlphaTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Tufo leve de grama com 4 lâminas triangulares orgânicas (apenas 4 triângulos / 12 vértices).
- * - Gradiente vertical via vertex color: base verde-oliva/terra -> pontas verde-campo/palha seca.
+ * Moita larga e cheia de grama com 12 lâminas inclinadas organicamente (~0.92m de diâmetro, 12 tris).
+ * - Cobre uma área 20x maior que tufos finos isolados, formando um tapete contínuo sem aspecto "calvo".
+ * - Gradiente vertical harmonizado com o pasto do terreno: base verde-escuro (#34471d) -> pontas verde-campo (#75913c).
  * - Normais apontando estritamente para cima (0, 1, 0) para receber a mesma luz do terreno sem manchas pretas.
  */
-function createDenseGrassTuftGeometry(): THREE.BufferGeometry {
-  const bladeCount = 4;
+function createLushGrassClumpGeometry(): THREE.BufferGeometry {
+  const rng = createRng(4099);
+  const bladeCount = 12;
   const positions = new Float32Array(bladeCount * 3 * 3);
   const normals = new Float32Array(bladeCount * 3 * 3);
   const colors = new Float32Array(bladeCount * 3 * 3);
 
-  const baseColor = new THREE.Color(0x566935); // Mesmo tom de oliva/terra do chão
-  const tipColor = new THREE.Color(0xc4c070); // Pontas mais claras (verde-campo / ocre seco)
-
-  const bladeSpecs = [
-    { angle: 0.15, width: 0.082, height: 0.44, lean: 0.11, offsetR: 0.03 },
-    { angle: 1.72, width: 0.078, height: 0.52, lean: 0.14, offsetR: 0.04 },
-    { angle: 3.35, width: 0.084, height: 0.39, lean: 0.1, offsetR: 0.035 },
-    { angle: 4.88, width: 0.074, height: 0.48, lean: 0.13, offsetR: 0.03 },
-  ];
+  const baseColor = new THREE.Color(0x34471d); // Base profunda integrada à relva do terreno
+  const tipGreen = new THREE.Color(0x76923d);  // Pontas verde-pasto naturais
+  const tipWarm = new THREE.Color(0x8a9c46);   // Leve toque ensolarado nas lâminas mais altas
 
   let pIdx = 0;
   let cIdx = 0;
 
-  for (const b of bladeSpecs) {
-    const cosA = Math.cos(b.angle);
-    const sinA = Math.sin(b.angle);
-    // Direção tangente (largura da lâmina) e radial (inclinação orgânica para fora)
-    const tx = -sinA * (b.width * 0.5);
-    const tz = cosA * (b.width * 0.5);
-    const cx = cosA * b.offsetR;
-    const cz = sinA * b.offsetR;
+  for (let i = 0; i < bladeCount; i++) {
+    // 4 lâminas no miolo + 8 espalhadas no anel externo -> preenchimento contínuo de ~0.92m
+    const isInner = i < 4;
+    const angle = isInner
+      ? (i / 4) * Math.PI * 2 + (rng() - 0.5) * 0.55
+      : ((i - 4) / 8) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+    const offsetR = isInner ? 0.04 + rng() * 0.14 : 0.2 + rng() * 0.25;
+    const width = 0.11 + rng() * 0.055;
+    const height = isInner ? 0.44 + rng() * 0.2 : 0.34 + rng() * 0.24;
+    const lean = 0.14 + rng() * 0.18;
+    const bladeOrient = angle + (rng() - 0.5) * 0.9;
 
-    const tipX = cx + cosA * b.lean;
-    const tipZ = cz + sinA * b.lean;
+    const cosO = Math.cos(bladeOrient);
+    const sinO = Math.sin(bladeOrient);
+    const tx = -sinO * (width * 0.5);
+    const tz = cosO * (width * 0.5);
 
-    // Vértice 0 (base esquerda)
+    const cx = Math.cos(angle) * offsetR;
+    const cz = Math.sin(angle) * offsetR;
+    const tipX = cx + cosO * lean;
+    const tipZ = cz + sinO * lean;
+
+    // Base enterrada levemente (-0.04m) para zero flutuação em declives
     positions[pIdx] = cx - tx;
-    positions[pIdx + 1] = -0.02;
+    positions[pIdx + 1] = -0.04;
     positions[pIdx + 2] = cz - tz;
-    // Vértice 1 (base direita)
+
     positions[pIdx + 3] = cx + tx;
-    positions[pIdx + 4] = -0.02;
+    positions[pIdx + 4] = -0.04;
     positions[pIdx + 5] = cz + tz;
-    // Vértice 2 (ponta afilada)
+
     positions[pIdx + 6] = tipX;
-    positions[pIdx + 7] = b.height;
+    positions[pIdx + 7] = height;
     positions[pIdx + 8] = tipZ;
 
-    // Normais para cima (0, 1, 0) em todos os vértices
     for (let k = 0; k < 3; k++) {
       normals[pIdx + k * 3] = 0;
       normals[pIdx + k * 3 + 1] = 1;
       normals[pIdx + k * 3 + 2] = 0;
     }
 
-    // Gradiente vertical base -> ponta
+    const tipCol = i % 3 === 0 ? tipWarm : tipGreen;
     colors[cIdx] = baseColor.r;
     colors[cIdx + 1] = baseColor.g;
     colors[cIdx + 2] = baseColor.b;
@@ -287,9 +292,9 @@ function createDenseGrassTuftGeometry(): THREE.BufferGeometry {
     colors[cIdx + 4] = baseColor.g;
     colors[cIdx + 5] = baseColor.b;
 
-    colors[cIdx + 6] = tipColor.r;
-    colors[cIdx + 7] = tipColor.g;
-    colors[cIdx + 8] = tipColor.b;
+    colors[cIdx + 6] = tipCol.r;
+    colors[cIdx + 7] = tipCol.g;
+    colors[cIdx + 8] = tipCol.b;
 
     pIdx += 9;
     cIdx += 9;
@@ -707,7 +712,7 @@ export function buildVegetation(): VegetationSystem {
   root.add(shadowDiscsMesh);
 
   // ===========================================================================
-  // 4. GRAMA DENSA INSTANCIADA LEVE (~7.200 TUFOS, 4 TRIS CADA, 1 DRAW CALL)
+  // 4. TAPETE DENSO DE GRAMA INSTANCIADA (~15.500 MOITAS CHEIAS, 1 DRAW CALL)
   // ===========================================================================
   const isInDirtWheelRuts = (x: number, z: number): boolean => {
     if (z <= COMPOUND_BOUNDS.zMax - 0.1) return false;
@@ -718,7 +723,7 @@ export function buildVegetation(): VegetationSystem {
     return dx >= 0.28 && dx <= 1.56;
   };
 
-  const grassGeo = createDenseGrassTuftGeometry();
+  const grassGeo = createLushGrassClumpGeometry();
   const grassMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -726,15 +731,15 @@ export function buildVegetation(): VegetationSystem {
     metalness: 0.0,
     envMapIntensity: 0.12,
   });
-  applyDenseGrassShader(grassMat, windUniforms, 0.085, 'field');
+  applyDenseGrassShader(grassMat, windUniforms, 0.09, 'field-lush');
   disposables.push(grassGeo, grassMat);
 
-  const grassPalette = [
-    new THREE.Color(0xdee8c5), // Verde-campo natural
-    new THREE.Color(0xecf2ce), // Capim ensolarado
-    new THREE.Color(0xf6e6b4), // Capim seco / ocre-palha
-    new THREE.Color(0xd2deb9), // Oliva médio sombreado
-  ];
+  // Paleta coesa de pasto natural (zero "espinhos amarelos" isolados!)
+  const colLush = new THREE.Color(0xdbe8c6);   // Pasto verde cheio
+  const colSunlit = new THREE.Color(0xeaf2ce); // Pasto ensolarado
+  const colOlive = new THREE.Color(0xcfdab8);  // Oliva mais denso / sombreado
+  const colDryTip = new THREE.Color(0xe6ddb2); // Toque suave de capim seco
+  const colTmp = new THREE.Color();
 
   interface PlacedTuft {
     x: number;
@@ -758,128 +763,136 @@ export function buildVegetation(): VegetationSystem {
     dryBias = 0,
     shadeBias = 0
   ) => {
-    if (isInsideCompound(x, z, 0.18)) return;
+    if (isInsideCompound(x, z, 0.22)) return;
     const y = getTerrainHeight(x, z);
-    const pickRoll = rng();
-    let baseTint: THREE.Color;
-    if (pickRoll < 0.24 + dryBias) {
-      baseTint = grassPalette[2]; // Palha/ocre
-    } else if (pickRoll < 0.44 + shadeBias) {
-      baseTint = grassPalette[3]; // Oliva mais escuro
-    } else if (pickRoll < 0.72) {
-      baseTint = grassPalette[0];
-    } else {
-      baseTint = grassPalette[1];
+    const macro = grassDensityNoise(x * 0.65, z * 0.65);
+
+    colTmp.copy(colLush).lerp(colSunlit, macro * 0.72);
+    if (shadeBias > 0) {
+      colTmp.lerp(colOlive, Math.min(0.85, shadeBias));
+    } else if (rng() < 0.14 + dryBias) {
+      colTmp.lerp(colDryTip, 0.55);
     }
-    const col = baseTint
+    const col = colTmp
       .clone()
-      .offsetHSL((rng() - 0.5) * 0.022, (rng() - 0.5) * 0.05, (rng() - 0.5) * 0.06);
+      .offsetHSL((rng() - 0.5) * 0.016, (rng() - 0.5) * 0.04, (rng() - 0.5) * 0.05);
 
     grassTufts.push({
       x,
       y,
       z,
-      sx: scaleXZ * (0.85 + rng() * 0.35),
+      sx: scaleXZ * (0.88 + rng() * 0.34),
       sy: scaleY,
-      sz: scaleXZ * (0.85 + rng() * 0.35),
+      sz: scaleXZ * (0.88 + rng() * 0.34),
       rotY: rng() * Math.PI * 2,
-      tiltX: (rng() - 0.5) * 0.16,
-      tiltZ: (rng() - 0.5) * 0.16,
+      tiltX: (rng() - 0.5) * 0.14,
+      tiltZ: (rng() - 0.5) * 0.14,
       col,
     });
   };
 
-  // 4A. Perímetro externo da mureta/cerca da estação (maior densidade e altura)
+  // 4A. Perímetro externo da mureta/cerca da estação (cobertura espessa e mais alta)
   const b = COMPOUND_BOUNDS;
   const perimeterTargets = 1250;
   for (let i = 0; i < perimeterTargets; i++) {
     const side = Math.floor(rng() * 4);
-    const band = 0.24 + Math.pow(rng(), 1.55) * 3.1; // Mais denso colado na mureta
+    const band = 0.28 + Math.pow(rng(), 1.4) * 3.8;
     let x = 0;
     let z = 0;
     if (side === 0) {
-      // Frente (+Z)
-      x = b.xMin - 2.4 + rng() * (b.xMax - b.xMin + 4.8);
+      x = b.xMin - 2.8 + rng() * (b.xMax - b.xMin + 5.6);
       z = b.zMax + band;
     } else if (side === 1) {
-      // Fundo (-Z)
-      x = b.xMin - 2.4 + rng() * (b.xMax - b.xMin + 4.8);
+      x = b.xMin - 2.8 + rng() * (b.xMax - b.xMin + 5.6);
       z = b.zMin - band;
     } else if (side === 2) {
-      // Esquerda (-X)
       x = b.xMin - band;
-      z = b.zMin - 2.4 + rng() * (b.zMax - b.zMin + 4.8);
+      z = b.zMin - 2.8 + rng() * (b.zMax - b.zMin + 5.6);
     } else {
-      // Direita (+X)
       x = b.xMax + band;
-      z = b.zMin - 2.4 + rng() * (b.zMax - b.zMin + 4.8);
+      z = b.zMin - 2.8 + rng() * (b.zMax - b.zMin + 5.6);
     }
-    if (isInsideCompound(x, z, 0.2) || isInDirtWheelRuts(x, z)) continue;
-    const proximityBoost = 1.0 - THREE.MathUtils.clamp(band / 3.3, 0, 1);
-    const sy = 0.92 + proximityBoost * 0.68 + rng() * 0.45;
-    const sxz = 0.95 + proximityBoost * 0.35 + rng() * 0.3;
-    pushTuft(x, z, sxz, sy, 0.12, 0.05);
+    if (isInsideCompound(x, z, 0.28) || isInDirtWheelRuts(x, z)) continue;
+    const proximityBoost = 1.0 - THREE.MathUtils.clamp(band / 4.0, 0, 1);
+    const sy = 0.95 + proximityBoost * 0.65 + rng() * 0.4;
+    const sxz = 0.95 + proximityBoost * 0.35 + rng() * 0.25;
+    pushTuft(x, z, sxz, sy, 0.06, 0.12);
   }
 
-  // 4B. Bordas irregulares da estrada de terra + mato baixo sutil na faixa central
-  const roadEdgeCount = 960;
+  // 4B. Bordas irregulares da estrada de terra + mato baixo no canteiro central
+  const roadEdgeCount = 1050;
   for (let i = 0; i < roadEdgeCount; i++) {
-    const z = b.zMax + 0.9 + Math.pow(rng(), 0.85) * 64.0;
+    const z = b.zMax + 0.9 + Math.pow(rng(), 0.88) * 74.0;
     const roadX = getDirtRoadCenterX(z);
-    if (i < 130 && z > b.zMax + 2.4) {
-      // Mato baixo e espaçado no canteiro central entre os dois trilhos de pneu
-      const x = roadX + (rng() - 0.5) * 0.46;
-      const sy = 0.42 + rng() * 0.38;
-      pushTuft(x, z, 0.82 + rng() * 0.32, sy, 0.22, 0.0);
+    if (i < 160 && z > b.zMax + 2.4) {
+      const x = roadX + (rng() - 0.5) * 0.38;
+      const sy = 0.38 + rng() * 0.32;
+      pushTuft(x, z, 0.45 + rng() * 0.22, sy, 0.14, 0.0);
     } else {
       const sideSign = rng() < 0.5 ? -1 : 1;
-      const edgeOffset = 1.56 + Math.pow(rng(), 1.45) * 3.2 + Math.sin(z * 0.55) * 0.18;
+      const edgeOffset = 1.62 + Math.pow(rng(), 1.35) * 3.6 + Math.sin(z * 0.55) * 0.18;
       const x = roadX + sideSign * edgeOffset;
-      if (isInsideCompound(x, z, 0.25) || isInDirtWheelRuts(x, z)) continue;
-      const nearEdge = 1.0 - THREE.MathUtils.clamp((edgeOffset - 1.56) / 3.2, 0, 1);
-      const sy = 0.88 + nearEdge * 0.58 + rng() * 0.42;
-      pushTuft(x, z, 0.95 + rng() * 0.38, sy, 0.2, 0.0);
+      if (isInsideCompound(x, z, 0.3) || isInDirtWheelRuts(x, z)) continue;
+      const nearEdge = 1.0 - THREE.MathUtils.clamp((edgeOffset - 1.62) / 3.6, 0, 1);
+      const sy = 0.9 + nearEdge * 0.55 + rng() * 0.38;
+      pushTuft(x, z, 0.95 + rng() * 0.35, sy, 0.1, 0.0);
     }
   }
 
-  // 4C. Base das árvores (capim mais denso e levemente sombreado ao redor dos troncos)
+  // 4C. Base das árvores (capim mais denso e sombreado)
   for (const t of trees) {
     const distFromCenter = Math.hypot(t.x, t.z);
-    const perTree = distFromCenter < 68 ? 22 : 10;
+    const perTree = distFromCenter < 74 ? 18 : 8;
     for (let k = 0; k < perTree; k++) {
       const ang = rng() * Math.PI * 2;
-      const rad = 0.42 + Math.pow(rng(), 0.9) * (t.scale * 0.62);
+      const rad = 0.45 + Math.pow(rng(), 0.9) * (t.scale * 0.65);
       const x = t.x + Math.cos(ang) * rad;
       const z = t.z + Math.sin(ang) * rad;
-      if (isInsideCompound(x, z, 0.3) || isInDirtWheelRuts(x, z)) continue;
-      const sy = 0.95 + rng() * 0.72;
-      pushTuft(x, z, 1.0 + rng() * 0.42, sy, 0.05, 0.28);
+      if (isInsideCompound(x, z, 0.32) || isInDirtWheelRuts(x, z)) continue;
+      const sy = 0.95 + rng() * 0.68;
+      pushTuft(x, z, 1.0 + rng() * 0.4, sy, 0.0, 0.38);
     }
   }
 
-  // 4D. Campo aberto ao redor da torre com ruído de densidade (manchas cheias e áreas mais ralas)
-  let fieldAttempts = 0;
-  let fieldAdded = 0;
-  const fieldTarget = 4350;
-  while (fieldAdded < fieldTarget && fieldAttempts < fieldTarget * 4) {
-    fieldAttempts++;
-    const ang = rng() * Math.PI * 2;
-    // Maior concentração visual nos 6m..52m ao redor da estação, diluindo suavemente até 78m
-    const rad = 5.8 + Math.pow(rng(), 0.76) * 72.0;
-    const x = Math.cos(ang) * rad - 1.6;
-    const z = Math.sin(ang) * rad;
-    if (isInsideCompound(x, z, 0.25) || isInDirtWheelRuts(x, z)) continue;
+  // 4D. Tapete contínuo de campo próximo (grade com jitter orgânico em r <= 48m -> ZERO falhas calvas!)
+  const innerRadius = 48.0;
+  const innerStep = 0.92;
+  const centerX = -1.6;
+  for (let gx = -innerRadius; gx <= innerRadius; gx += innerStep) {
+    for (let gz = -innerRadius; gz <= innerRadius; gz += innerStep) {
+      const x = centerX + gx + (rng() - 0.5) * innerStep * 0.92;
+      const z = gz + (rng() - 0.5) * innerStep * 0.92;
+      const dist = Math.hypot(x - centerX, z);
+      if (dist > innerRadius) continue;
+      if (isInsideCompound(x, z, 0.32) || isInDirtWheelRuts(x, z)) continue;
 
-    const density = grassDensityNoise(x, z);
-    // Rejeição orgânica: cria reboleiras cheias e clareiras naturais
-    if (rng() > density * 0.92 + 0.12) continue;
+      const wave = grassDensityNoise(x, z);
+      const sy = 0.68 + wave * 0.72 + rng() * 0.32;
+      const sxz = 0.95 + wave * 0.42 + rng() * 0.28;
+      const dryBias = wave < 0.35 ? 0.16 : 0.03;
+      pushTuft(x, z, sxz, sy, dryBias, 0.0);
+    }
+  }
 
-    const distScale = 1.0 + THREE.MathUtils.smoothstep(rad, 28, 74) * 0.35;
-    const sy = (0.72 + density * 0.65 + rng() * 0.38) * distScale;
-    const sxz = (0.9 + density * 0.35 + rng() * 0.35) * distScale;
-    const dryBias = density < 0.45 ? 0.26 : 0.08;
-    pushTuft(x, z, sxz, sy, dryBias, 0.0);
-    fieldAdded++;
+  // 4E. Transição suave de campo médio/distante (r = 48m..92m com moitas mais largas)
+  const outerRadius = 92.0;
+  const outerStep = 2.25;
+  for (let gx = -outerRadius; gx <= outerRadius; gx += outerStep) {
+    for (let gz = -outerRadius; gz <= outerRadius; gz += outerStep) {
+      const x = centerX + gx + (rng() - 0.5) * outerStep * 0.92;
+      const z = gz + (rng() - 0.5) * outerStep * 0.92;
+      const dist = Math.hypot(x - centerX, z);
+      if (dist <= innerRadius - 1.5 || dist > outerRadius) continue;
+      if (isInDirtWheelRuts(x, z)) continue;
+
+      const wave = grassDensityNoise(x, z);
+      const fadeOut = 1.0 - THREE.MathUtils.smoothstep(dist, 72, outerRadius);
+      if (rng() > fadeOut * 0.95 + 0.15) continue;
+
+      const sy = (0.9 + wave * 0.75 + rng() * 0.35) * (0.85 + fadeOut * 0.35);
+      const sxz = 1.65 + wave * 0.65 + rng() * 0.45;
+      pushTuft(x, z, sxz, sy, 0.08, 0.0);
+    }
   }
 
   const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassTufts.length);
@@ -966,9 +979,9 @@ export function buildVegetation(): VegetationSystem {
       x,
       y,
       z,
-      sx: 1.15 + rng() * 0.65,
-      sy: 1.7 + rng() * 0.95,
-      sz: 1.15 + rng() * 0.65,
+      sx: 0.55 + rng() * 0.35,
+      sy: 1.35 + rng() * 0.7,
+      sz: 0.55 + rng() * 0.35,
       rotY: rng() * Math.PI * 2,
       col,
     });
