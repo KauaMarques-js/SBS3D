@@ -12,7 +12,7 @@ Visualizador 3D interativo da **Estação Rádio Base (SBS / ERB)** construído 
   4. `04` Gabinete / Abrigo Técnico (com animação de cutaway GSAP)
   5. `05` Rádio Enlace (Antena Parabólica)
   6. `06` Torre de Transmissão
-- **Ficha Técnica Expandida ("Saiba mais"):** vistas 3D de estúdio sob demanda (Frontal, Lateral e Perspectiva/Traseira), fotos reais de campo (SESP-MT), especificações técnicas e navegação direta entre equipamentos conectados.
+- **Ficha Técnica Expandida ("Saiba mais"):** vistas 3D de estúdio sob demanda (Frontal, Lateral e Perspectiva/Traseira), especificações técnicas e navegação direta entre equipamentos conectados.
 
 ## Executar Localmente
 

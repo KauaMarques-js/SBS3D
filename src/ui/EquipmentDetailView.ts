@@ -126,21 +126,11 @@ export class EquipmentDetailView {
     this.badgeEl.textContent = spec.id;
     this.subtitleEl.textContent = spec.subtitle;
     this.titleEl.textContent = spec.name;
+    this.activeSnapshots = snapshots;
 
-    const allViews: EquipmentSnapshot[] = [...snapshots];
-    if (spec.realPhoto) {
-      allViews.push({
-        key: 'detail',
-        label: spec.realPhoto.label,
-        caption: spec.realPhoto.caption,
-        dataUrl: spec.realPhoto.url,
-      });
-    }
-    this.activeSnapshots = allViews;
-
-    // 1. Miniaturas clicáveis (Vistas 3D + Foto Real em Campo)
+    // 1. Miniaturas clicáveis (Vista Frontal | Vista Lateral | Perspectiva / Traseira)
     this.thumbsEl.replaceChildren();
-    allViews.forEach((snap, idx) => {
+    snapshots.forEach((snap, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'detail-thumb-btn';

@@ -29,12 +29,6 @@ export interface CameraPose {
   mobileScreenShift?: number;
 }
 
-export interface EquipmentRealPhoto {
-  url: string;
-  label: string;
-  caption: string;
-}
-
 export interface EquipmentSpec {
   id: EquipmentId;
   index: number;
@@ -49,7 +43,6 @@ export interface EquipmentSpec {
   integration: string;
   connectedTo: EquipmentId[];
   snapshotAngles: [EquipmentViewAngle, EquipmentViewAngle, EquipmentViewAngle];
-  realPhoto?: EquipmentRealPhoto;
   opensShelter: boolean;
   camera: CameraPose;
 }
@@ -120,11 +113,6 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
         distanceFactor: 2.25,
       },
     ],
-    realPhoto: {
-      url: './photos/torre-real.jpg',
-      label: 'Foto Real (Campo)',
-      caption: 'Registro real em campo (Campos de Júlio – MT • SESP-MT): antenas instaladas no topo da torre autoportante.',
-    },
     opensShelter: false,
     camera: {
       position: [6.8, 32.8, 7.6],
@@ -188,11 +176,6 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
         distanceFactor: 2.3,
       },
     ],
-    realPhoto: {
-      url: './photos/rack-interno.jpg',
-      label: 'Foto Real (Campo)',
-      caption: 'Registro real em campo (RISP 11, Poxoréu – MT • SESP-MT): quadro de Disjuntores, Link de rede e Banco de Baterias.',
-    },
     opensShelter: true,
     camera: {
       position: [-8.15, 2.25, 4.15],
@@ -251,11 +234,6 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
         distanceFactor: 2.3,
       },
     ],
-    realPhoto: {
-      url: './photos/erb-bt.jpg',
-      label: 'Foto Real (Campo)',
-      caption: 'Registro real em campo (SESP-MT): módulo Rádio / ERB BT Teltronic responsável pela transmissão e recepção.',
-    },
     opensShelter: true,
     camera: {
       position: [-5.55, 2.15, 3.85],
@@ -314,11 +292,6 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
         distanceFactor: 2.35,
       },
     ],
-    realPhoto: {
-      url: './photos/gabinete-externo.jpg',
-      label: 'Foto Real (Campo)',
-      caption: 'Registro real em campo (Tangará da Serra – MT • SESP-MT): gabinete externo abrigando os equipamentos da estação.',
-    },
     opensShelter: true,
     camera: {
       position: [-6.8, 3.35, 8.8],
@@ -377,11 +350,6 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
         distanceFactor: 2.3,
       },
     ],
-    realPhoto: {
-      url: './photos/radio-enlace.jpg',
-      label: 'Foto Real (Campo)',
-      caption: 'Registro real em campo (Sapezal – MT • SESP-MT): antena parabólica de comunicação ponto a ponto fixada na torre.',
-    },
     opensShelter: false,
     camera: {
       position: [5.0, 25.4, 4.6],
@@ -440,11 +408,6 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
         distanceFactor: 2.25,
       },
     ],
-    realPhoto: {
-      url: './photos/torre-real.jpg',
-      label: 'Foto Real (Campo)',
-      caption: 'Registro real em campo (Campos de Júlio – MT • SESP-MT): torre autoportante de transmissão em operação.',
-    },
     opensShelter: false,
     camera: {
       position: [20.5, 16.5, 25.0],
