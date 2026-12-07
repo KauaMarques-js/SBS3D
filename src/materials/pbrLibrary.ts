@@ -615,46 +615,39 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   telCtx.fillStyle = 'rgba(71, 85, 105, 0.22)';
   telCtx.fillRect(72, 860, 880, 4);
 
-  // Marca fiel "teltronic" com emblema oval azul + ondas RF brancas
-  telCtx.save();
-  telCtx.translate(185, 955);
-  const iconGrad = telCtx.createLinearGradient(0, 0, 140, 120);
-  iconGrad.addColorStop(0, '#38bdf8');
-  iconGrad.addColorStop(0.5, '#0284c7');
-  iconGrad.addColorStop(1, '#0369a1');
-  telCtx.fillStyle = iconGrad;
-  telCtx.beginPath();
-  telCtx.ellipse(72, 62, 68, 48, -0.18, 0, Math.PI * 2);
-  telCtx.fill();
+  // Salva o fundo metálico limpo na área da marca para compor a logo oficial sem artefatos
+  const logoAreaX = 148;
+  const logoAreaY = 910;
+  const logoAreaW = 728;
+  const logoAreaH = 200;
+  const cleanLogoBg = telCtx.getImageData(logoAreaX, logoAreaY, logoAreaW, logoAreaH);
 
-  // Ondas internas no ícone azul
-  telCtx.strokeStyle = '#ffffff';
-  telCtx.lineWidth = 6.5;
-  telCtx.lineCap = 'round';
-  telCtx.beginPath();
-  telCtx.arc(54, 62, 18, -0.78, 0.78);
-  telCtx.stroke();
-  telCtx.beginPath();
-  telCtx.arc(54, 62, 34, -0.75, 0.75);
-  telCtx.stroke();
-  telCtx.beginPath();
-  telCtx.arc(54, 62, 50, -0.68, 0.68);
-  telCtx.stroke();
-
-  // Wordmark teltronic
-  telCtx.fillStyle = '#0f172a';
-  telCtx.font = '800 104px Inter, sans-serif';
-  telCtx.fillText('teltronic', 162, 92);
-  telCtx.restore();
+  // Proporção física exata 1:1 compensada para o chassi 0.84m x 1.16m (canvas 1024x1280)
+  const logoDrawW = 676;
+  const logoDrawH = 152;
+  const logoDrawX = Math.round((1024 - logoDrawW) * 0.5);
+  const logoDrawY = 931;
 
   // Rodapé de indicação de portas inferiores (PWR / RF1 / RF2 / OPT)
   telCtx.fillStyle = '#475569';
-  telCtx.font = '700 20px Inter, sans-serif';
+  telCtx.font = '700 20px "IBM Plex Mono", sans-serif';
   ['DC PWR', 'RF ANT 1', 'RF ANT 2', 'FIBER / ETH'].forEach((label, idx) => {
     telCtx.fillText(label, 140 + idx * 205, 1185);
   });
 
   const telFrontMap = trackTex(finalizeColorTexture(telCanvas, 1, 1, aniso));
+
+  // Carrega a logo oficial transparente da Teltronic e aplica nítida no painel frontal
+  const telLogoImg = new Image();
+  telLogoImg.decoding = 'async';
+  telLogoImg.onload = () => {
+    telCtx.putImageData(cleanLogoBg, logoAreaX, logoAreaY);
+    telCtx.imageSmoothingEnabled = true;
+    telCtx.imageSmoothingQuality = 'high';
+    telCtx.drawImage(telLogoImg, logoDrawX, logoDrawY, logoDrawW, logoDrawH);
+    telFrontMap.needsUpdate = true;
+  };
+  telLogoImg.src = './textures/teltronic-logo.png';
 
   // ---------------------------------------------------------------------------
   // 8. Perfil Perfurado de Rack 19" (02)
