@@ -14,6 +14,7 @@ interface HighlightableEntry {
   material: THREE.MeshStandardMaterial;
   baseEmissive: THREE.Color;
   baseIntensity: number;
+  owned: boolean;
 }
 
 const HOVER_TINT = new THREE.Color(0x2a6ca6);
@@ -100,6 +101,7 @@ export class InteractionManager {
                 material: mat,
                 baseEmissive: mat.emissive.clone(),
                 baseIntensity: mat.emissiveIntensity,
+                owned: false,
               });
               return mat;
             }
@@ -109,6 +111,7 @@ export class InteractionManager {
               material: cloned,
               baseEmissive: cloned.emissive.clone(),
               baseIntensity: cloned.emissiveIntensity,
+              owned: true,
             });
             return cloned;
           }
@@ -437,6 +440,7 @@ export class InteractionManager {
   };
 
   private onPointerLeave = (): void => {
+    if (!this.enabled) return;
     if (this.hoveredId !== null) {
       this.hoveredId = null;
       this.refreshHighlights();
@@ -466,7 +470,9 @@ export class InteractionManager {
       entries.forEach((e) => {
         gsap.killTweensOf(e.material.emissive);
         gsap.killTweensOf(e.material);
-        e.material.dispose();
+        if (e.owned) {
+          e.material.dispose();
+        }
       });
     });
   }
