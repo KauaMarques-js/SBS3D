@@ -55,12 +55,10 @@ export const MENU_CAMERA_POSE: CameraPose = {
 export const MENU_CAMERA_FOV = 52;
 export const HERO_CAMERA_FOV = 44;
 
-export const OVERVIEW_POSE: CameraPose = {
+export const HERO_CAMERA_POSE: CameraPose = {
   position: [31.0, 23.5, 40.5],
   target: [-1.4, 20.5, 0.0],
 };
-
-export const HERO_CAMERA_POSE: CameraPose = OVERVIEW_POSE;
 
 export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
   {
@@ -143,7 +141,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       { label: 'Conectividade', value: 'Switch / Roteador de Link + Patch Panel' },
       { label: 'Autonomia', value: 'Banco de baterias estacionárias 48V DC' },
       { label: 'Aterramento', value: 'Barramento lateral em cobre contínuo' },
-      { label: 'Instalação', value: 'Interior climatizado do Gabinete (04)' },
+      { label: 'Instalação', value: 'Interior do Gabinete Outdoor (04) — ventilação passiva' },
     ],
     subItems: [
       { title: 'DISJUNTORES', text: 'Proteção elétrica dos circuitos de energia e equipamentos ativos.' },
@@ -246,7 +244,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     id: '04',
     index: 3,
     shortName: 'Gabinete Outdoor',
-    name: 'GABINETE INTERNO',
+    name: 'GABINETE OUTDOOR',
     subtitle: 'GABINETE OUTDOOR COMPACTO — PADRÃO BT',
     description:
       'Acomoda os principais equipamentos eletrônicos responsáveis pelo processamento, controle e distribuição dos sinais. Com a porta aberta, clique no Rack Interno (02) para inspecioná-lo.',
@@ -369,10 +367,10 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     detailedOverview:
       'A Torre Autoportante Treliçada em aço estrutural eleva as antenas acima de relevo, árvores e edificações para garantir alcance máximo de rádio e visada limpa para o enlace ponto a ponto. Pintada em módulos alternados de laranja-sinalização e branco conforme normas de balizamento aeronáutico, integra escada marinheiro com gaiola de proteção, plataformas intermediárias de descanso em grade industrial, esteiramento completo de cabos coaxiais e sistema de para-raios no ápice.',
     highlights: [
-      'Estrutura metálica treliçada em 10 seções alternadas (laranja-sinalização e branco fosco) com chapas de ligação.',
+      'Estrutura metálica treliçada em 12 seções alternadas (laranja-sinalização e branco fosco) com chapas de ligação.',
       'Chumbada em bloco de concreto armado com 4 sapatas estruturais, chapas de base e 16 chumbadores.',
       'Escada marinheiro central com degraus e gaiola guarda-corpo, além de 3 plataformas de descanso em grade metálica.',
-      'Esteiramento vertical e horizontal conduzindo 6 cabos coaxiais presos por abraçadeiras + para-raios Franklin e balizador.',
+      'Esteiramento vertical e horizontal conduzindo 2 cabos coaxiais presos por abraçadeiras + para-raios Franklin e balizador.',
     ],
     technicalSpecs: [
       { label: 'Tipo Estrutural', value: 'Torre autoportante treliçada de 4 faces' },
