@@ -28,6 +28,7 @@
 
   --shadow-panel: 0 22px 54px rgba(0, 0, 0, 0.52);
   --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --focus-ring: 2px solid var(--ink-primary);
 }
 
 *,
@@ -121,7 +122,6 @@ body {
 .top-menu-btn:focus-visible {
   background: rgba(24, 27, 32, 0.96);
   border-color: var(--border-strong);
-  outline: none;
 }
 
 .top-menu-btn svg {
@@ -413,7 +413,6 @@ body {
   background: #ffffff;
   border-color: #ffffff;
   transform: translateY(-1px);
-  outline: none;
 }
 
 .start-cta-btn:active {
@@ -741,7 +740,6 @@ body {
   background: rgba(255, 255, 255, 0.09);
   border-color: var(--border-strong);
   color: var(--ink-primary);
-  outline: none;
 }
 
 .modal-close-btn svg {
@@ -884,7 +882,6 @@ body {
   background: #ffffff;
   border-color: #ffffff;
   transform: translateY(-1px);
-  outline: none;
 }
 
 .modal-learn-more-btn svg {
@@ -977,7 +974,6 @@ body {
   background: rgba(255, 255, 255, 0.08);
   border-color: var(--border-strong);
   color: var(--ink-primary);
-  outline: none;
 }
 
 .detail-close-btn svg {
@@ -1055,7 +1051,8 @@ body {
   transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
-.detail-thumb-btn:hover {
+.detail-thumb-btn:hover,
+.detail-thumb-btn:focus-visible {
   border-color: var(--border-strong);
   color: var(--ink-primary);
 }
@@ -1197,7 +1194,22 @@ body {
   background: #20242b;
   border-color: var(--border-strong);
   transform: translateY(-1px);
-  outline: none;
+}
+
+.top-menu-btn:focus-visible,
+.start-cta-btn:focus-visible,
+.modal-close-btn:focus-visible,
+.modal-learn-more-btn:focus-visible,
+.detail-close-btn:focus-visible,
+.detail-thumb-btn:focus-visible,
+.detail-link-chip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tier-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .detail-link-num {
