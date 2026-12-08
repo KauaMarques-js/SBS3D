@@ -207,6 +207,7 @@ export interface PBRLibrary {
   beaconRed: THREE.MeshStandardMaterial;
   lampGlassWarm: THREE.MeshStandardMaterial;
   hitProxyMaterial: THREE.MeshBasicMaterial;
+  teltronicLogoReady: Promise<boolean>;
   dispose(): void;
 }
 
@@ -214,6 +215,7 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   const aniso = Math.min(maxAnisotropy, 16);
   const textures: THREE.Texture[] = [];
   const materials: THREE.Material[] = [];
+  let disposed = false;
 
   const trackTex = <T extends THREE.Texture>(t: T): T => {
     textures.push(t);
@@ -640,13 +642,37 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   // Carrega a logo oficial transparente da Teltronic e aplica nítida no painel frontal
   const telLogoImg = new Image();
   telLogoImg.decoding = 'async';
-  telLogoImg.onload = () => {
-    telCtx.putImageData(cleanLogoBg, logoAreaX, logoAreaY);
-    telCtx.imageSmoothingEnabled = true;
-    telCtx.imageSmoothingQuality = 'high';
-    telCtx.drawImage(telLogoImg, logoDrawX, logoDrawY, logoDrawW, logoDrawH);
-    telFrontMap.needsUpdate = true;
-  };
+  const teltronicLogoReady = new Promise<boolean>((resolve) => {
+    telLogoImg.onload = () => {
+      if (disposed) {
+        resolve(false);
+        return;
+      }
+      telCtx.putImageData(cleanLogoBg, logoAreaX, logoAreaY);
+      telCtx.imageSmoothingEnabled = true;
+      telCtx.imageSmoothingQuality = 'high';
+      telCtx.drawImage(telLogoImg, logoDrawX, logoDrawY, logoDrawW, logoDrawH);
+      telFrontMap.needsUpdate = true;
+      resolve(true);
+    };
+    telLogoImg.onerror = () => {
+      if (disposed) {
+        resolve(false);
+        return;
+      }
+      console.warn('[pbrLibrary] Falha ao carregar ./textures/teltronic-logo.png; usando fallback tipográfico.');
+      telCtx.putImageData(cleanLogoBg, logoAreaX, logoAreaY);
+      telCtx.fillStyle = '#0f3d7a';
+      telCtx.font = '700 72px "Space Grotesk", "IBM Plex Sans", sans-serif';
+      telCtx.textAlign = 'center';
+      telCtx.textBaseline = 'middle';
+      telCtx.fillText('TELTRONIC', logoAreaX + logoAreaW * 0.5, logoAreaY + logoAreaH * 0.5);
+      telCtx.textAlign = 'left';
+      telCtx.textBaseline = 'alphabetic';
+      telFrontMap.needsUpdate = true;
+      resolve(false);
+    };
+  });
   telLogoImg.src = './textures/teltronic-logo.png';
 
   // ---------------------------------------------------------------------------
@@ -1141,7 +1167,11 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
     beaconRed,
     lampGlassWarm,
     hitProxyMaterial,
+    teltronicLogoReady,
     dispose() {
+      disposed = true;
+      telLogoImg.onload = null;
+      telLogoImg.onerror = null;
       textures.forEach((t) => t.dispose());
       materials.forEach((m) => m.dispose());
     },

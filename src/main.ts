@@ -85,7 +85,8 @@ function bootstrap(): void {
   const snapshotter = new EquipmentSnapshotter(
     sceneManager.renderer,
     station.equipmentGroups,
-    sceneManager.scene.environment
+    sceneManager.scene.environment,
+    { '03': pbr.teltronicLogoReady }
   );
 
   const allIndicators = [
@@ -107,27 +108,33 @@ function bootstrap(): void {
 
   let selectedId: EquipmentId | null = null;
   let shelterInteriorDiscovered = false;
+  let detailRequestSeq = 0;
 
   const detailView = new EquipmentDetailView({
     onClose: () => {
+      detailRequestSeq++;
       if (isStarted) {
         camCtrl.controls.enabled = true;
         setTopMenuVisible(true);
       }
     },
-    onSelectConnected: (connectedId) => {
+    onSelectConnected: async (connectedId) => {
       selectEquipment(connectedId);
       const nextSpec = getEquipmentById(connectedId);
-      const snaps = snapshotter.getSnapshots(nextSpec);
+      const reqId = ++detailRequestSeq;
+      const snaps = await snapshotter.getSnapshotsAsync(nextSpec);
+      if (reqId !== detailRequestSeq || !isStarted) return;
       detailView.show(nextSpec, snaps);
     },
   });
 
-  const openLearnMore = (spec: EquipmentSpec) => {
+  const openLearnMore = async (spec: EquipmentSpec) => {
+    const reqId = ++detailRequestSeq;
+    const snaps = await snapshotter.getSnapshotsAsync(spec);
+    if (reqId !== detailRequestSeq || !isStarted) return;
     interactionHint.hideHoverTooltip();
     setTopMenuVisible(false);
     camCtrl.controls.enabled = false;
-    const snaps = snapshotter.getSnapshots(spec);
     detailView.show(spec, snaps);
   };
 
@@ -238,6 +245,7 @@ function bootstrap(): void {
   const returnToMenu = () => {
     if (!isStarted || startTransitionTl) return;
 
+    detailRequestSeq++;
     isStarted = false;
     setTopMenuVisible(false);
     interaction?.setEnabled(false);
@@ -306,16 +314,18 @@ function bootstrap(): void {
     sceneManager.dispose();
   });
 
-  (window as unknown as Record<string, unknown>).__SBS_STATE__ = {
-    isStarted: () => isStarted,
-    beginExperience,
-    returnToMenu,
-    getSelectedId: () => selectedId,
-    isShelterOpen: () => station.shelter.isOpen(),
-    selectEquipment,
-    openLearnMore: (id: EquipmentId) => openLearnMore(getEquipmentById(id)),
-    dismissSelection,
-  };
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__SBS_STATE__ = {
+      isStarted: () => isStarted,
+      beginExperience,
+      returnToMenu,
+      getSelectedId: () => selectedId,
+      isShelterOpen: () => station.shelter.isOpen(),
+      selectEquipment,
+      openLearnMore: (id: EquipmentId) => openLearnMore(getEquipmentById(id)),
+      dismissSelection,
+    };
+  }
 }
 
 bootstrap();

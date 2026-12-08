@@ -21,15 +21,49 @@ export class EquipmentSnapshotter {
   private readonly equipmentGroups: Map<EquipmentId, THREE.Group>;
   private readonly envTexture: THREE.Texture | null;
   private readonly cache = new Map<EquipmentId, EquipmentSnapshot[]>();
+  private readonly pendingGates = new Map<EquipmentId, Promise<unknown>>();
+  private disposed = false;
 
   constructor(
     renderer: THREE.WebGLRenderer,
     equipmentGroups: Map<EquipmentId, THREE.Group>,
-    envTexture: THREE.Texture | null
+    envTexture: THREE.Texture | null,
+    assetReadyByEquipment?: Partial<Record<EquipmentId, Promise<unknown>>>
   ) {
     this.renderer = renderer;
     this.equipmentGroups = equipmentGroups;
     this.envTexture = envTexture;
+
+    if (assetReadyByEquipment) {
+      for (const [key, promise] of Object.entries(assetReadyByEquipment)) {
+        if (!promise) continue;
+        const id = key as EquipmentId;
+        this.pendingGates.set(id, promise);
+        promise.finally(() => {
+          this.pendingGates.delete(id);
+          if (!this.disposed) {
+            this.invalidate(id);
+          }
+        });
+      }
+    }
+  }
+
+  public invalidate(id?: EquipmentId): void {
+    if (id !== undefined) {
+      this.cache.delete(id);
+    } else {
+      this.cache.clear();
+    }
+  }
+
+  public async getSnapshotsAsync(spec: EquipmentSpec): Promise<EquipmentSnapshot[]> {
+    const gate = this.pendingGates.get(spec.id);
+    if (gate) {
+      await gate;
+    }
+    if (this.disposed) return [];
+    return this.getSnapshots(spec);
   }
 
   public getSnapshots(spec: EquipmentSpec): EquipmentSnapshot[] {
@@ -262,11 +296,15 @@ export class EquipmentSnapshotter {
     renderTarget.dispose();
     clonedMats.forEach((m) => m.dispose());
 
-    this.cache.set(spec.id, results);
+    if (!this.pendingGates.has(spec.id)) {
+      this.cache.set(spec.id, results);
+    }
     return results;
   }
 
   public dispose(): void {
+    this.disposed = true;
+    this.pendingGates.clear();
     this.cache.clear();
   }
 }
