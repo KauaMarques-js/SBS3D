@@ -5,7 +5,6 @@ import { PBRLibrary } from '../../../materials/pbrLibrary';
 import type { ShelterController } from '../../GabineteAbrigo';
 import { createBTCabinetTextures } from './btTextures';
 
-export const BT_PEDESTAL_ORIGIN = new THREE.Vector3(-5.6, 0.08, 0.0);
 export const BT_CABINET_ORIGIN = new THREE.Vector3(-6.35, 0.36, 0.0);
 export const BT_CABINET_DIMS = { w: 1.08, h: 1.88, d: 0.88 };
 
