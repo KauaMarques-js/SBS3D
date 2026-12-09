@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -9,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
-    rel="stylesheet"
-  />
+    rel="stylesheet" />
 </head>
+
 <body>
   <!-- Cena 3D 100vw x 100vh limpa -->
   <div id="canvas-root" aria-label="Visualizador 3D interativo da Estação Rádio Base SBS"></div>
@@ -19,23 +20,36 @@
   <!-- Cortina rápida de inicialização (desaparece no 1º frame) -->
   <div id="boot-curtain" aria-hidden="true"></div>
 
-  <!-- Botão discreto no topo para retornar ao Menu Inicial durante a exploração -->
-  <button
-    id="top-menu-btn"
-    class="top-menu-btn"
-    type="button"
-    aria-label="Voltar ao menu inicial"
-    aria-hidden="true"
-    disabled
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <line x1="19" y1="12" x2="5" y2="12" />
-      <polyline points="12 19 5 12 12 5" />
-    </svg>
-    <span class="top-menu-label">Menu</span>
-    <span class="top-menu-divider" aria-hidden="true"></span>
-    <span class="top-menu-tier">ERB BT</span>
-  </button>
+  <!-- Barra discreta superior esquerda: Retornar ao Menu + Seletor compacto BT • MT • AT -->
+  <div id="top-controls-bar" class="top-controls-bar" aria-hidden="true">
+    <button id="top-menu-btn" class="top-menu-btn" type="button" aria-label="Voltar ao menu inicial" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true">
+        <line x1="19" y1="12" x2="5" y2="12" />
+        <polyline points="12 19 5 12 12 5" />
+      </svg>
+      <span class="top-menu-label">Menu</span>
+    </button>
+
+    <div id="top-tier-switcher" class="top-tier-switcher" role="radiogroup" aria-label="Alternar porte da estação">
+      <button type="button" class="top-tier-pill is-active" data-tier="BT" role="radio" aria-checked="true" disabled>
+        <span class="top-tier-dot" aria-hidden="true"></span>
+        <span>BT</span>
+      </button>
+      <button type="button" class="top-tier-pill" data-tier="MT" role="radio" aria-checked="false" disabled>
+        <span class="top-tier-dot" aria-hidden="true"></span>
+        <span>MT</span>
+      </button>
+      <button type="button" class="top-tier-pill" data-tier="AT" role="radio" aria-checked="false" disabled>
+        <span class="top-tier-dot" aria-hidden="true"></span>
+        <span>AT</span>
+      </button>
+    </div>
+
+    <span id="top-force-badge" class="top-force-badge" aria-live="polite">
+      <span id="top-force-label">SISPEN</span>
+    </span>
+  </div>
 
   <!-- Tela de Menu Inicial editorial/técnica sobre a cena 3D viva -->
   <section id="start-menu" class="start-menu" aria-label="Boas-vindas à Estação Rádio Base SBS">
@@ -51,15 +65,9 @@
         </p>
       </header>
 
-      <!-- Seletor arquitetônico de Representações (BT ativa; MT e AT em desenvolvimento) -->
+      <!-- Seletor arquitetônico de Representações (BT, MT e AT ativos) -->
       <div class="tier-selector start-anim" role="radiogroup" aria-label="Representações da Estação Rádio Base">
-        <button
-          type="button"
-          class="tier-card is-selected"
-          data-tier="BT"
-          role="radio"
-          aria-checked="true"
-        >
+        <button type="button" class="tier-card is-selected" data-tier="BT" role="radio" aria-checked="true">
           <div class="tier-card-top">
             <span class="tier-code">BT</span>
             <span class="tier-status is-live">
@@ -68,46 +76,39 @@
             </span>
           </div>
           <div class="tier-name">Baixo Tráfego</div>
-          <p class="tier-desc">Gabinete outdoor compacto, rack interno e ERB Teltronic em campo aberto.</p>
+          <p class="tier-desc">Rodovia rural, gabinete outdoor compacto e unidade prisional SISPEN.</p>
         </button>
 
-        <button
-          type="button"
-          class="tier-card is-locked"
-          data-tier="MT"
-          role="radio"
-          aria-checked="false"
-          aria-disabled="true"
-        >
+        <button type="button" class="tier-card" data-tier="MT" role="radio" aria-checked="false">
           <div class="tier-card-top">
             <span class="tier-code">MT</span>
-            <span class="tier-status is-soon">Em desenvolvimento</span>
+            <span class="tier-status is-live">
+              <span class="tier-status-led" aria-hidden="true"></span>
+              <span>Disponível</span>
+            </span>
           </div>
           <div class="tier-name">Médio Tráfego</div>
-          <p class="tier-desc">Abrigo técnico ampliado para maior densidade de canais e alimentação.</p>
+          <p class="tier-desc">Bairro metropolitano, abrigo técnico climatizado e quartel CBMT.</p>
         </button>
 
-        <button
-          type="button"
-          class="tier-card is-locked"
-          data-tier="AT"
-          role="radio"
-          aria-checked="false"
-          aria-disabled="true"
-        >
+        <button type="button" class="tier-card" data-tier="AT" role="radio" aria-checked="false">
           <div class="tier-card-top">
             <span class="tier-code">AT</span>
-            <span class="tier-status is-soon">Em desenvolvimento</span>
+            <span class="tier-status is-live">
+              <span class="tier-status-led" aria-hidden="true"></span>
+              <span>Disponível</span>
+            </span>
           </div>
           <div class="tier-name">Alto Tráfego</div>
-          <p class="tier-desc">Estação de alta capacidade para cobertura crítica expandida.</p>
+          <p class="tier-desc">Centro urbano denso, container redundante e Comando Regional (2 pav.).</p>
         </button>
       </div>
 
       <div class="start-actions start-anim">
         <button id="btn-start-experience" class="start-cta-btn" type="button">
           <span>Explorar ERB BT</span>
-          <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12" />
             <polyline points="12 5 19 12 12 19" />
           </svg>
@@ -124,10 +125,12 @@
   <div id="interaction-hint" class="interaction-hint" role="status" aria-live="polite" aria-hidden="true">
     <span class="hint-icon-wrap" aria-hidden="true">
       <span class="hint-pulse-ring"></span>
-      <svg class="hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="hint-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 11V4.5a1.5 1.5 0 0 1 3 0V11" />
         <path d="M15 9.5a1.5 1.5 0 0 1 3 0V12" />
-        <path d="M18 11a1.5 1.5 0 0 1 3 0v3.5a6.5 6.5 0 0 1-6.5 6.5h-1.2a6.5 6.5 0 0 1-5.2-2.6L5.6 15a1.5 1.5 0 0 1 2.2-2l1.2 1.2V7.5a1.5 1.5 0 0 1 3 0V11" />
+        <path
+          d="M18 11a1.5 1.5 0 0 1 3 0v3.5a6.5 6.5 0 0 1-6.5 6.5h-1.2a6.5 6.5 0 0 1-5.2-2.6L5.6 15a1.5 1.5 0 0 1 2.2-2l1.2 1.2V7.5a1.5 1.5 0 0 1 3 0V11" />
       </svg>
     </span>
     <span id="interaction-hint-text" class="hint-text"></span>
@@ -141,14 +144,8 @@
   </div>
 
   <!-- Painel Técnico Lateral (desktop) / Bottom-Sheet (mobile) -->
-  <aside
-    id="equipment-modal"
-    class="equipment-modal"
-    role="dialog"
-    aria-modal="false"
-    aria-hidden="true"
-    aria-labelledby="modal-title"
-  >
+  <aside id="equipment-modal" class="equipment-modal" role="dialog" aria-modal="false" aria-hidden="true"
+    aria-labelledby="modal-title">
     <div class="modal-drag-handle" aria-hidden="true"></div>
 
     <header class="modal-header">
@@ -159,13 +156,9 @@
         </div>
         <h2 id="modal-title" class="modal-title"></h2>
       </div>
-      <button
-        id="modal-close"
-        class="modal-close-btn"
-        type="button"
-        aria-label="Fechar painel técnico"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button id="modal-close" class="modal-close-btn" type="button" aria-label="Fechar painel técnico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
@@ -177,7 +170,8 @@
     <footer class="modal-footer">
       <button id="modal-learn-more" class="modal-learn-more-btn" type="button">
         <span>Ficha técnica completa</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true">
           <line x1="7" y1="17" x2="17" y2="7" />
           <polyline points="7 7 17 7 17 17" />
         </svg>
@@ -186,14 +180,8 @@
   </aside>
 
   <!-- Prancha Técnica Expandida ("Saiba mais" — Vistas 3D e Especificações) -->
-  <div
-    id="detail-overlay"
-    class="detail-overlay"
-    role="dialog"
-    aria-modal="true"
-    aria-hidden="true"
-    aria-labelledby="detail-title"
-  >
+  <div id="detail-overlay" class="detail-overlay" role="dialog" aria-modal="true" aria-hidden="true"
+    aria-labelledby="detail-title">
     <div id="detail-sheet" class="detail-sheet">
       <header class="detail-header">
         <div class="detail-heading">
@@ -203,14 +191,10 @@
           </div>
           <h2 id="detail-title" class="detail-title"></h2>
         </div>
-        <button
-          id="detail-close"
-          class="detail-close-btn"
-          type="button"
-          aria-label="Voltar para a cena 3D"
-        >
+        <button id="detail-close" class="detail-close-btn" type="button" aria-label="Voltar para a cena 3D">
           <span>Voltar ao 3D</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -224,7 +208,8 @@
             <img id="detail-main-img" class="detail-main-img" alt="" />
           </div>
           <p id="detail-view-caption" class="detail-view-caption"></p>
-          <div id="detail-thumbs" class="detail-thumbs" role="tablist" aria-label="Selecionar ângulo de visualização"></div>
+          <div id="detail-thumbs" class="detail-thumbs" role="tablist" aria-label="Selecionar ângulo de visualização">
+          </div>
         </section>
 
         <!-- Informações Técnicas Completas -->
@@ -235,4 +220,5 @@
 
   <script type="module" src="/src/main.ts"></script>
 </body>
+
 </html>

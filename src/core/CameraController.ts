@@ -9,14 +9,22 @@ import {
   MENU_CAMERA_POSE,
 } from '../data/sbsEquipment';
 import { getTerrainHeight } from '../environment/TerrainAndYard';
+import {
+  SiteTier,
+  TIER_WORLD_OFFSETS,
+  getCurrentEnvironment,
+  getCurrentSiteTier,
+  hasComandoRegional,
+  hasRuralHighway,
+} from '../presets/siteConfig';
 import { SBS_EASES } from './gsapSetup';
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
-// Duração adaptativa por distância (gsap.utils.pipe + mapRange + clamp)
+// Duração adaptativa por distância (suporta voos curtos em equipamentos e voos suaves entre vértices BT/MT/AT)
 const computeAdaptiveDuration = gsap.utils.pipe(
-  gsap.utils.mapRange(2.5, 34, 0.62, 1.22),
-  gsap.utils.clamp(0.62, 1.22)
+  gsap.utils.mapRange(2.5, 480, 0.65, 2.1),
+  gsap.utils.clamp(0.65, 2.1)
 );
 
 export class CameraController {
@@ -32,8 +40,11 @@ export class CameraController {
   private readonly menuAnchorPos = new THREE.Vector3(...MENU_CAMERA_POSE.position);
   private readonly menuTarget = new THREE.Vector3(...MENU_CAMERA_POSE.target);
   private readonly menuOffset = new THREE.Vector3();
-  private readonly menuRadius: number;
-  private readonly menuBaseAngle: number;
+  private menuRadius: number;
+  private menuBaseAngle: number;
+  private activeHeroPose: CameraPose = HERO_CAMERA_POSE;
+  private activeWorldOffset: readonly [number, number, number] = TIER_WORLD_OFFSETS.BT;
+  private isCrossWorldFlying = false;
 
   constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement) {
     this.camera = camera;
@@ -47,7 +58,7 @@ export class CameraController {
     this.controls.screenSpacePanning = true;
     this.controls.zoomToCursor = false;
     this.controls.minDistance = 2.2;
-    this.controls.maxDistance = 105;
+    this.controls.maxDistance = 82;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
 
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -78,6 +89,136 @@ export class CameraController {
   }
 
   /**
+   * Desloca suavemente a câmera via GSAP em voo contínuo e vivo entre os 3 vértices (BT / MT / AT)
+   * acompanhando o enlace da Antena Omni com arco aéreo suave e leve respiração de FOV (44° -> 50° -> 44°).
+   */
+  public applyScenarioPoses(
+    menuPose: CameraPose,
+    heroPose: CameraPose,
+    tier: SiteTier,
+    immediateSnap = false
+  ): void {
+    this.activeHeroPose = heroPose;
+    this.activeWorldOffset = TIER_WORLD_OFFSETS[tier];
+    this.menuAnchorPos.set(...menuPose.position);
+    this.menuTarget.set(...menuPose.target);
+    this.menuOffset.subVectors(this.menuAnchorPos, this.menuTarget);
+    this.menuRadius = Math.hypot(this.menuOffset.x, this.menuOffset.z);
+    this.menuBaseAngle = Math.atan2(this.menuOffset.z, this.menuOffset.x);
+
+    if (this.menuIdleActive) {
+      this.cancelActiveFlight();
+      if (immediateSnap || this.prefersReducedMotion) {
+        this.menuIdlePhaseOffset = this.lastElapsed;
+        this.camera.fov = MENU_CAMERA_FOV;
+        this.camera.updateProjectionMatrix();
+        this.camera.position.copy(this.menuAnchorPos);
+        this.controls.target.copy(this.menuTarget);
+        this.camera.lookAt(this.menuTarget);
+        return;
+      }
+
+      // Voo aéreo suave entre vértices enquanto ainda está na tela do Menu Inicial
+      this.menuIdleActive = false;
+      this.isCrossWorldFlying = true;
+      const dist = this.camera.position.distanceTo(this.menuAnchorPos);
+      const dur = gsap.utils.clamp(1.25, 1.85, dist / 250);
+      const peakY = Math.max(this.camera.position.y, this.menuAnchorPos.y) + 34;
+      const tl = gsap.timeline({
+        onComplete: () => {
+          if (this.flightTl === tl) {
+            this.flightTl = null;
+          }
+          this.isCrossWorldFlying = false;
+          this.menuIdlePhaseOffset = this.lastElapsed;
+          this.menuIdleActive = true;
+        },
+      });
+      tl.to(this.camera.position, {
+        x: this.menuAnchorPos.x,
+        z: this.menuAnchorPos.z,
+        duration: dur,
+        ease: 'power2.inOut',
+      }, 0)
+        .to(this.camera.position, { y: peakY, duration: dur * 0.45, ease: 'sine.out' }, 0)
+        .to(this.camera.position, { y: this.menuAnchorPos.y, duration: dur * 0.55, ease: 'power2.inOut' }, dur * 0.45)
+        .to(this.controls.target, {
+          x: this.menuTarget.x,
+          y: this.menuTarget.y,
+          z: this.menuTarget.z,
+          duration: dur,
+          ease: 'power2.inOut',
+        }, 0);
+      this.flightTl = tl;
+      return;
+    }
+
+    if (immediateSnap) {
+      this.cancelActiveFlight();
+      this.camera.position.set(...heroPose.position);
+      this.controls.target.set(...heroPose.target);
+      this.controls.update();
+    } else {
+      const destPos = new THREE.Vector3(...heroPose.position);
+      const travelDist = this.camera.position.distanceTo(destPos);
+      // Voo cinematográfico elevado acompanhando os feixes da Antena Omni através da névoa suave
+      if (travelDist > 90 && !this.prefersReducedMotion) {
+        this.cancelActiveFlight();
+        this.isCrossWorldFlying = true;
+        const destTarget = new THREE.Vector3(...heroPose.target);
+        const dur = gsap.utils.clamp(1.4, 1.95, travelDist / 235);
+        const startY = this.camera.position.y;
+        const peakY = Math.max(startY, destPos.y) + 42;
+        const midTargetY = Math.max(this.controls.target.y, destTarget.y) + 18;
+
+        const tl = gsap.timeline({
+          onComplete: () => {
+            if (this.flightTl === tl) {
+              this.flightTl = null;
+            }
+            this.isCrossWorldFlying = false;
+            this.camera.fov = HERO_CAMERA_FOV;
+            this.camera.updateProjectionMatrix();
+          },
+        });
+        tl.to(this.camera.position, { x: destPos.x, z: destPos.z, duration: dur, ease: 'power2.inOut' }, 0)
+          .to(this.camera.position, { y: peakY, duration: dur * 0.45, ease: 'sine.out' }, 0)
+          .to(this.camera.position, { y: destPos.y, duration: dur * 0.55, ease: 'power2.inOut' }, dur * 0.45)
+          .to(
+            this.controls.target,
+            { x: destTarget.x, z: destTarget.z, duration: dur, ease: 'power2.inOut' },
+            0
+          )
+          .to(this.controls.target, { y: midTargetY, duration: dur * 0.42, ease: 'sine.out' }, 0)
+          .to(this.controls.target, { y: destTarget.y, duration: dur * 0.58, ease: 'power2.inOut' }, dur * 0.42)
+          .to(
+            this.camera,
+            {
+              fov: HERO_CAMERA_FOV + 6,
+              duration: dur * 0.44,
+              ease: 'sine.out',
+              onUpdate: () => this.camera.updateProjectionMatrix(),
+            },
+            0
+          )
+          .to(
+            this.camera,
+            {
+              fov: HERO_CAMERA_FOV,
+              duration: dur * 0.56,
+              ease: 'power2.inOut',
+              onUpdate: () => this.camera.updateProjectionMatrix(),
+            },
+            dur * 0.44
+          );
+        this.flightTl = tl;
+      } else {
+        this.focusOn(heroPose, 1.0);
+      }
+    }
+  }
+
+  /**
    * Interrompe o movimento idle do menu e devolve uma timeline GSAP de zoom cinematográfico
    * (posição + alvo + FOV 54 -> 45) até a pose principal interativa da SBS.
    */
@@ -85,8 +226,8 @@ export class CameraController {
     this.menuIdleActive = false;
     this.cancelActiveFlight();
 
-    const destPos = new THREE.Vector3(...HERO_CAMERA_POSE.position);
-    const destTarget = new THREE.Vector3(...HERO_CAMERA_POSE.target);
+    const destPos = new THREE.Vector3(...this.activeHeroPose.position);
+    const destTarget = new THREE.Vector3(...this.activeHeroPose.target);
     const duration = this.prefersReducedMotion ? 0.01 : 1.9;
 
     const tl = gsap.timeline({
@@ -225,10 +366,11 @@ export class CameraController {
   }
 
   public resetToOverview(): void {
-    this.focusOn(HERO_CAMERA_POSE);
+    this.focusOn(this.activeHeroPose);
   }
 
   public cancelActiveFlight = (): void => {
+    this.isCrossWorldFlying = false;
     if (this.flightTl) {
       this.flightTl.kill();
       this.flightTl = null;
@@ -261,12 +403,28 @@ export class CameraController {
       this.camera.lookAt(this.controls.target);
     }
 
-    const groundY = Math.max(0, getTerrainHeight(this.camera.position.x, this.camera.position.z));
-    this.camera.position.y = gsap.utils.clamp(groundY + 0.72, 120, this.camera.position.y);
-    // Mantém o ponto de foco sempre ancorado à área da ERB (sem se perder no campo/céu)
-    this.controls.target.x = gsap.utils.clamp(-9.0, 9.0, this.controls.target.x);
-    this.controls.target.y = gsap.utils.clamp(0.45, 44.5, this.controls.target.y);
-    this.controls.target.z = gsap.utils.clamp(-8.0, 8.0, this.controls.target.z);
+    // Altura real do solo considerando o offset do vértice BT no chunk unificado
+    const [btx, , btz] = TIER_WORLD_OFFSETS.BT;
+    const localBtX = this.camera.position.x - btx;
+    const localBtZ = this.camera.position.z - btz;
+    const insideBtChunk = Math.abs(localBtX) < 192 && Math.abs(localBtZ) < 192;
+    const groundY = insideBtChunk ? Math.max(0, getTerrainHeight(localBtX, localBtZ)) : 0;
+    const maxCamY = this.isCrossWorldFlying ? 120 : 68;
+    this.camera.position.y = gsap.utils.clamp(groundY + 0.72, maxCamY, this.camera.position.y);
+
+    // Durante voo GSAP entre vértices BT/MT/AT não prende o target no vértice antigo
+    if (this.isCrossWorldFlying) return;
+
+    // Mantém o ponto de foco e o zoom restritos ao vértice ativo (evita sair para áreas sem textura entre chunks)
+    const currentTier = getCurrentSiteTier();
+    const currentEnv = getCurrentEnvironment();
+    const [ox, , oz] = this.activeWorldOffset;
+    const isUrbanOrCR = currentTier !== 'BT' || hasComandoRegional(currentEnv);
+    const maxTargetX = ox + (isUrbanOrCR ? 28.0 : 12.0);
+    const maxTargetZ = oz + (currentTier !== 'BT' || hasRuralHighway(currentEnv) ? 22.0 : 12.0);
+    this.controls.target.x = gsap.utils.clamp(ox - 16.0, maxTargetX, this.controls.target.x);
+    this.controls.target.y = gsap.utils.clamp(0.45, 45.0, this.controls.target.y);
+    this.controls.target.z = gsap.utils.clamp(oz - 16.0, maxTargetZ, this.controls.target.z);
   }
 
   public dispose(): void {

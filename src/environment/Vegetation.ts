@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
+  ACTIVE_ENVIRONMENT,
+  EnvironmentPreset,
+  hasComandoRegional,
+  hasRuralHighway,
+} from '../presets/siteConfig';
+import { isInsideComandoRegional } from './ComandoRegional';
+import { getHighwayCenterZ, getHighwayExclusionInfo } from './RuralHighway';
+import {
   COMPOUND_BOUNDS,
   REMOTE_TOWER_POS,
   getDirtRoadCenterX,
@@ -410,9 +418,70 @@ export interface VegetationSystem {
  * Vegetação realista e leve baseada em múltiplos cards PNG de folhas (`leaf-cluster.png`)
  * + troncos bifurcados com textura de casca (`bark.png`) + sombras de contacto no terreno.
  */
-export function buildVegetation(): VegetationSystem {
+export interface ExclusionZone {
+  xMin: number;
+  xMax: number;
+  zMin: number;
+  zMax: number;
+}
+
+export interface ExtraTreeSpot {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  /** Cor opcional aplicada via setColorAt na copa da árvore original (ex.: Ipê amarelo #e6b422 / roxo #b84a8c) */
+  tintHex?: number;
+}
+
+export interface ExtraGrassZone {
+  centerX: number;
+  centerZ: number;
+  radius: number;
+  exclusions: readonly ExclusionZone[];
+  count: number;
+}
+
+export interface UnifiedVegetationOptions {
+  /** Offset mundial do vértice BT (default [0,0,0]) */
+  btOffset?: readonly [number, number, number];
+  /** Árvores de MT e AT consolidadas no mesmo InstancedMesh da BT (zero draw calls extras) */
+  extraTrees?: readonly ExtraTreeSpot[];
+  /** Zonas de grama de MT e AT consolidadas no mesmo InstancedMesh da BT (zero draw calls extras) */
+  extraGrassZones?: readonly ExtraGrassZone[];
+}
+
+export function isPointInExclusionZones(
+  x: number,
+  z: number,
+  zones: readonly ExclusionZone[],
+  margin = 0
+): boolean {
+  for (let i = 0; i < zones.length; i++) {
+    const zBox = zones[i];
+    if (
+      x > zBox.xMin - margin &&
+      x < zBox.xMax + margin &&
+      z > zBox.zMin - margin &&
+      z < zBox.zMax + margin
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function buildVegetation(
+  envPreset: EnvironmentPreset = ACTIVE_ENVIRONMENT,
+  unified?: UnifiedVegetationOptions
+): VegetationSystem {
+  const [btOx, btOy, btOz] = unified?.btOffset ?? [0, 0, 0];
+  const extraTrees = unified?.extraTrees ?? [];
+  const extraGrassZones = unified?.extraGrassZones ?? [];
+  const isHighway = hasRuralHighway(envPreset);
+  const isCR = hasComandoRegional(envPreset);
   const root = new THREE.Group();
-  root.name = 'EnvironmentVegetationLeafyPNG';
+  root.name = 'EnvironmentVegetationUnifiedBT';
 
   const windUniforms = { uTime: { value: 0 } };
   const rng = createRng(2026);
@@ -433,14 +502,23 @@ export function buildVegetation(): VegetationSystem {
   const shadowAlpha = createRadialShadowAlphaTexture();
   disposables.push(leafTex, barkTex, shadowAlpha);
 
-  const isInsideCompound = (x: number, z: number, margin: number): boolean =>
-    x > COMPOUND_BOUNDS.xMin - margin &&
-    x < COMPOUND_BOUNDS.xMax + margin &&
-    z > COMPOUND_BOUNDS.zMin - margin &&
-    z < COMPOUND_BOUNDS.zMax + margin;
+  const isInsideCompound = (x: number, z: number, margin: number): boolean => {
+    const inSBS =
+      x > COMPOUND_BOUNDS.xMin - margin &&
+      x < COMPOUND_BOUNDS.xMax + margin &&
+      z > COMPOUND_BOUNDS.zMin - margin &&
+      z < COMPOUND_BOUNDS.zMax + margin;
+    if (inSBS) return true;
+    return isCR && isInsideComandoRegional(x, z, margin);
+  };
 
-  const isOnRoad = (x: number, z: number, halfWidth: number): boolean =>
-    z > COMPOUND_BOUNDS.zMax + 0.5 && Math.abs(x - getDirtRoadCenterX(z)) < halfWidth;
+  const isOnRoad = (x: number, z: number, halfWidth: number): boolean => {
+    if (isHighway) {
+      const hw = getHighwayExclusionInfo(x, z, envPreset);
+      return hw.distToHighway < halfWidth + 5.8 || hw.distToAccess < halfWidth + 1.4;
+    }
+    return z > COMPOUND_BOUNDS.zMax + 0.5 && Math.abs(x - getDirtRoadCenterX(z)) < halfWidth;
+  };
 
   const dummy = new THREE.Object3D();
 
@@ -505,9 +583,12 @@ export function buildVegetation(): VegetationSystem {
   }
   const trees: PlacedTree[] = [];
 
-  const trunksMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
-  const canopiesMesh = new THREE.InstancedMesh(canopyGeo, canopyMat, treeCount);
+  const totalTrees = treeCount + extraTrees.length;
+  const trunksMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, totalTrees);
+  const canopiesMesh = new THREE.InstancedMesh(canopyGeo, canopyMat, totalTrees);
   trunksMesh.receiveShadow = true;
+  trunksMesh.frustumCulled = false;
+  canopiesMesh.frustumCulled = false;
 
   for (let i = 0; i < treeCount; i++) {
     let x = 0;
@@ -530,9 +611,9 @@ export function buildVegetation(): VegetationSystem {
     } while (
       tries < 28 &&
       (isInsideCompound(x, z, 9.0) ||
-        isOnRoad(x, z, 6.2) ||
+        isOnRoad(x, z, isHighway ? 7.6 : 6.2) ||
         // Corredor de visada 100% livre para a câmera do Menu Inicial e Visão Panorâmica
-        (x > 0 && x < 54 && z > 2 && z < 60) ||
+        (x > -34 && x < 54 && z > 2 && z < 74) ||
         Math.hypot(x - REMOTE_TOWER_POS.x, z - REMOTE_TOWER_POS.z) < 18)
     );
 
@@ -541,7 +622,7 @@ export function buildVegetation(): VegetationSystem {
     const scaleW = scaleH * (0.86 + rng() * 0.28);
     const rotY = rng() * Math.PI * 2;
 
-    dummy.position.set(x, y - 0.14, z);
+    dummy.position.set(x + btOx, y + btOy - 0.14, z + btOz);
     dummy.rotation.set((rng() - 0.5) * 0.06, rotY, (rng() - 0.5) * 0.06);
     dummy.scale.set(scaleW, scaleH, scaleW);
     dummy.updateMatrix();
@@ -555,6 +636,34 @@ export function buildVegetation(): VegetationSystem {
     canopiesMesh.setColorAt(i, tint);
 
     trees.push({ x, y, z, scale: scaleW });
+  }
+
+  // Árvores urbanas de MT e AT consolidadas no MESMO InstancedMesh da BT (incluindo Ipês via setColorAt)
+  const extraShadowTargets: Array<{ x: number; y: number; z: number; r: number }> = [];
+  for (let k = 0; k < extraTrees.length; k++) {
+    const et = extraTrees[k];
+    const idx = treeCount + k;
+    const scaleH = 2.85 * et.scale * (0.9 + rng() * 0.22);
+    const scaleW = scaleH * (0.88 + rng() * 0.22);
+    const rotY = rng() * Math.PI * 2;
+
+    dummy.position.set(et.x, et.y - 0.1, et.z);
+    dummy.rotation.set((rng() - 0.5) * 0.04, rotY, (rng() - 0.5) * 0.04);
+    dummy.scale.set(scaleW, scaleH, scaleW);
+    dummy.updateMatrix();
+
+    trunksMesh.setMatrixAt(idx, dummy.matrix);
+    canopiesMesh.setMatrixAt(idx, dummy.matrix);
+
+    const tint =
+      et.tintHex !== undefined
+        ? new THREE.Color(et.tintHex)
+        : treeTintPalette[idx % treeTintPalette.length]
+            .clone()
+            .offsetHSL((rng() - 0.5) * 0.015, 0, (rng() - 0.5) * 0.04);
+    canopiesMesh.setColorAt(idx, tint);
+
+    extraShadowTargets.push({ x: et.x, y: et.y, z: et.z, r: scaleW * 0.84 });
   }
 
   root.add(trunksMesh);
@@ -669,8 +778,9 @@ export function buildVegetation(): VegetationSystem {
   }
 
   const shrubsMesh = new THREE.InstancedMesh(shrubGeo, shrubMat, shrubs.length);
+  shrubsMesh.frustumCulled = false;
   shrubs.forEach((s, idx) => {
-    dummy.position.set(s.x, s.y - 0.06, s.z);
+    dummy.position.set(s.x + btOx, s.y + btOy - 0.06, s.z + btOz);
     dummy.rotation.set(0, s.rot, 0);
     dummy.scale.set(s.sx, s.sy, s.sz);
     dummy.updateMatrix();
@@ -680,16 +790,39 @@ export function buildVegetation(): VegetationSystem {
   root.add(shrubsMesh);
 
   // ===========================================================================
-  // 3. DISCOS DE SOMBRA DE CONTACTO ULTRA-SUAVES SOB ÁRVORES E ARBUSTOS
+  // 3. DISCOS DE SOMBRA DE CONTACTO ULTRA-SUAVES SOB TODAS AS ÁRVORES (BT + MT + AT)
   // ===========================================================================
-  const shadowTargets: Array<{ x: number; z: number; r: number }> = [];
+  const shadowTargets: Array<{ x: number; y: number; z: number; r: number }> = [];
   for (const t of trees) {
-    shadowTargets.push({ x: t.x, z: t.z, r: t.scale * 0.86 });
+    const sx = t.x - t.scale * 0.86 * 0.16;
+    const sz = t.z + t.scale * 0.86 * 0.1;
+    shadowTargets.push({
+      x: sx + btOx,
+      y: getTerrainHeight(sx, sz) + btOy + 0.05,
+      z: sz + btOz,
+      r: t.scale * 0.86,
+    });
   }
   for (const s of shrubs) {
     if (s.hasShadow) {
-      shadowTargets.push({ x: s.x, z: s.z, r: Math.max(s.sx, s.sz) * 1.05 });
+      const r = Math.max(s.sx, s.sz) * 1.05;
+      const sx = s.x - r * 0.16;
+      const sz = s.z + r * 0.1;
+      shadowTargets.push({
+        x: sx + btOx,
+        y: getTerrainHeight(sx, sz) + btOy + 0.05,
+        z: sz + btOz,
+        r,
+      });
     }
+  }
+  for (const et of extraShadowTargets) {
+    shadowTargets.push({
+      x: et.x - et.r * 0.16,
+      y: et.y + 0.055,
+      z: et.z + et.r * 0.1,
+      r: et.r,
+    });
   }
 
   const shadowDiscsMesh = new THREE.InstancedMesh(
@@ -698,11 +831,9 @@ export function buildVegetation(): VegetationSystem {
     shadowTargets.length
   );
   shadowDiscsMesh.renderOrder = 1;
+  shadowDiscsMesh.frustumCulled = false;
   shadowTargets.forEach((st, idx) => {
-    const sx = st.x - st.r * 0.16;
-    const sz = st.z + st.r * 0.1;
-    const sy = getTerrainHeight(sx, sz) + 0.05;
-    dummy.position.set(sx, sy, sz);
+    dummy.position.set(st.x, st.y, st.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(st.r, 1, st.r);
     dummy.updateMatrix();
@@ -715,6 +846,10 @@ export function buildVegetation(): VegetationSystem {
   // 4. TAPETE DENSO DE GRAMA INSTANCIADA (~15.500 MOITAS CHEIAS, 1 DRAW CALL)
   // ===========================================================================
   const isInDirtWheelRuts = (x: number, z: number): boolean => {
+    if (isHighway) {
+      // Impede spawn sobre asfalto, acostamento compacto e curva de acesso ao portão
+      return getHighwayExclusionInfo(x, z, envPreset).onRoadOrAccess;
+    }
     if (z <= COMPOUND_BOUNDS.zMax - 0.1) return false;
     const dx = Math.abs(x - getDirtRoadCenterX(z));
     // Acesso imediato ao portão permanece livre de grama alta
@@ -778,9 +913,9 @@ export function buildVegetation(): VegetationSystem {
       .offsetHSL((rng() - 0.5) * 0.016, (rng() - 0.5) * 0.04, (rng() - 0.5) * 0.05);
 
     grassTufts.push({
-      x,
-      y,
-      z,
+      x: x + btOx,
+      y: y + btOy,
+      z: z + btOz,
       sx: scaleXZ * (0.88 + rng() * 0.34),
       sy: scaleY,
       sz: scaleXZ * (0.88 + rng() * 0.34),
@@ -819,23 +954,38 @@ export function buildVegetation(): VegetationSystem {
     pushTuft(x, z, sxz, sy, 0.06, 0.12);
   }
 
-  // 4B. Bordas irregulares da estrada de terra + mato baixo no canteiro central
-  const roadEdgeCount = 1050;
-  for (let i = 0; i < roadEdgeCount; i++) {
-    const z = b.zMax + 0.9 + Math.pow(rng(), 0.88) * 74.0;
-    const roadX = getDirtRoadCenterX(z);
-    if (i < 160 && z > b.zMax + 2.4) {
-      const x = roadX + (rng() - 0.5) * 0.38;
-      const sy = 0.38 + rng() * 0.32;
-      pushTuft(x, z, 0.45 + rng() * 0.22, sy, 0.14, 0.0);
-    } else {
+  // 4B. Bordas da estrada: no modo 'rodovia-rural' reforça acostamento/cerca/alça; em 'campo-aberto' preserva a trilha original
+  if (isHighway) {
+    // Reforço de tufos cheios encostados nas bordas externas do acostamento e da cerca rústica de madeira
+    const highwayBorderCount = 1350;
+    for (let i = 0; i < highwayBorderCount; i++) {
+      const x = -110 + rng() * 220;
       const sideSign = rng() < 0.5 ? -1 : 1;
-      const edgeOffset = 1.62 + Math.pow(rng(), 1.35) * 3.6 + Math.sin(z * 0.55) * 0.18;
-      const x = roadX + sideSign * edgeOffset;
+      const distFromAxis = 6.2 + Math.pow(rng(), 1.25) * 4.4;
+      const z = getHighwayCenterZ(x) + sideSign * distFromAxis;
       if (isInsideCompound(x, z, 0.3) || isInDirtWheelRuts(x, z)) continue;
-      const nearEdge = 1.0 - THREE.MathUtils.clamp((edgeOffset - 1.62) / 3.6, 0, 1);
-      const sy = 0.9 + nearEdge * 0.55 + rng() * 0.38;
-      pushTuft(x, z, 0.95 + rng() * 0.35, sy, 0.1, 0.0);
+      const nearShoulder = 1.0 - THREE.MathUtils.clamp((distFromAxis - 6.2) / 4.4, 0, 1);
+      const sy = 0.88 + nearShoulder * 0.62 + rng() * 0.42;
+      pushTuft(x, z, 0.95 + rng() * 0.38, sy, 0.14, 0.0);
+    }
+  } else {
+    const roadEdgeCount = 1050;
+    for (let i = 0; i < roadEdgeCount; i++) {
+      const z = b.zMax + 0.9 + Math.pow(rng(), 0.88) * 74.0;
+      const roadX = getDirtRoadCenterX(z);
+      if (i < 160 && z > b.zMax + 2.4) {
+        const x = roadX + (rng() - 0.5) * 0.38;
+        const sy = 0.38 + rng() * 0.32;
+        pushTuft(x, z, 0.45 + rng() * 0.22, sy, 0.14, 0.0);
+      } else {
+        const sideSign = rng() < 0.5 ? -1 : 1;
+        const edgeOffset = 1.62 + Math.pow(rng(), 1.35) * 3.6 + Math.sin(z * 0.55) * 0.18;
+        const x = roadX + sideSign * edgeOffset;
+        if (isInsideCompound(x, z, 0.3) || isInDirtWheelRuts(x, z)) continue;
+        const nearEdge = 1.0 - THREE.MathUtils.clamp((edgeOffset - 1.62) / 3.6, 0, 1);
+        const sy = 0.9 + nearEdge * 0.55 + rng() * 0.38;
+        pushTuft(x, z, 0.95 + rng() * 0.35, sy, 0.1, 0.0);
+      }
     }
   }
 
@@ -854,50 +1004,101 @@ export function buildVegetation(): VegetationSystem {
     }
   }
 
-  // 4D. Tapete contínuo de campo próximo (grade com jitter orgânico em r <= 48m -> ZERO falhas calvas!)
-  const innerRadius = 48.0;
-  const innerStep = 0.92;
-  const centerX = -1.6;
-  for (let gx = -innerRadius; gx <= innerRadius; gx += innerStep) {
-    for (let gz = -innerRadius; gz <= innerRadius; gz += innerStep) {
+  // 4D. Tapete contínuo de campo próximo com borda orgânica ondulada (sem corte reto ou circular)
+  const innerRadius = 50.0;
+  const innerStep = 0.94;
+  const centerX = isCR ? 8.0 : -1.6;
+  const getOrganicRadiusBias = (x: number, z: number): number => {
+    const ang = Math.atan2(z, x - centerX);
+    return Math.sin(ang * 3.0 + 0.4) * 9.5 + Math.cos(ang * 5.0 - 0.9) * 6.0;
+  };
+
+  for (let gx = -innerRadius - 16; gx <= innerRadius + 16; gx += innerStep) {
+    for (let gz = -innerRadius - 16; gz <= innerRadius + 16; gz += innerStep) {
       const x = centerX + gx + (rng() - 0.5) * innerStep * 0.92;
       const z = gz + (rng() - 0.5) * innerStep * 0.92;
       const dist = Math.hypot(x - centerX, z);
-      if (dist > innerRadius) continue;
-      if (isInsideCompound(x, z, 0.32) || isInDirtWheelRuts(x, z)) continue;
+      const localInnerLimit = innerRadius + getOrganicRadiusBias(x, z);
+      if (dist > localInnerLimit) continue;
+      if (isInsideCompound(x, z, 0.35) || isInDirtWheelRuts(x, z)) continue;
+
+      // Decaimento suave de densidade nos últimos 12m para fundir sem degrau com o anel externo
+      const softEdge = 1.0 - THREE.MathUtils.smoothstep(dist, localInnerLimit - 12.0, localInnerLimit);
+      if (rng() > 0.35 + softEdge * 0.65) continue;
 
       const wave = grassDensityNoise(x, z);
-      const sy = 0.68 + wave * 0.72 + rng() * 0.32;
-      const sxz = 0.95 + wave * 0.42 + rng() * 0.28;
+      const edgeBoost = isHighway && getHighwayExclusionInfo(x, z, envPreset).onRoadEdgeBand ? 0.3 : 0.0;
+      const sy = (0.68 + wave * 0.72 + edgeBoost + rng() * 0.32) * (0.78 + softEdge * 0.22);
+      const sxz = 0.95 + wave * 0.42 + edgeBoost * 0.4 + rng() * 0.28;
       const dryBias = wave < 0.35 ? 0.16 : 0.03;
       pushTuft(x, z, sxz, sy, dryBias, 0.0);
     }
   }
 
-  // 4E. Transição suave de campo médio/distante (r = 48m..92m com moitas mais largas)
-  const outerRadius = 92.0;
-  const outerStep = 2.25;
-  for (let gx = -outerRadius; gx <= outerRadius; gx += outerStep) {
-    for (let gz = -outerRadius; gz <= outerRadius; gz += outerStep) {
-      const x = centerX + gx + (rng() - 0.5) * outerStep * 0.92;
-      const z = gz + (rng() - 0.5) * outerStep * 0.92;
+  // 4E. Transição orgânica longa para o horizonte (decaimento suave de densidade e altura sem linha de corte)
+  const outerRadius = 114.0;
+  const outerStep = 2.35;
+  for (let gx = -outerRadius - 14; gx <= outerRadius + 14; gx += outerStep) {
+    for (let gz = -outerRadius - 14; gz <= outerRadius + 14; gz += outerStep) {
+      const x = centerX + gx + (rng() - 0.5) * outerStep * 0.94;
+      const z = gz + (rng() - 0.5) * outerStep * 0.94;
       const dist = Math.hypot(x - centerX, z);
-      if (dist <= innerRadius - 1.5 || dist > outerRadius) continue;
-      if (isInDirtWheelRuts(x, z)) continue;
+      const bias = getOrganicRadiusBias(x, z);
+      const localInner = innerRadius + bias - 10.0;
+      const localOuter = outerRadius + bias * 1.15;
+      if (dist <= localInner || dist > localOuter) continue;
+      if (isInsideCompound(x, z, 0.4) || isInDirtWheelRuts(x, z)) continue;
+
+      const fadeOut = 1.0 - THREE.MathUtils.smoothstep(dist, localInner + 8.0, localOuter);
+      const densityProb = Math.pow(fadeOut, 1.35);
+      if (rng() > densityProb) continue;
 
       const wave = grassDensityNoise(x, z);
-      const fadeOut = 1.0 - THREE.MathUtils.smoothstep(dist, 72, outerRadius);
-      if (rng() > fadeOut * 0.95 + 0.15) continue;
+      const heightTaper = 0.28 + fadeOut * 0.92;
+      const sy = (0.72 + wave * 0.65 + rng() * 0.3) * heightTaper;
+      const sxz = (1.35 + wave * 0.55 + rng() * 0.4) * (0.68 + fadeOut * 0.42);
+      pushTuft(x, z, sxz, sy, 0.1, 0.0);
+    }
+  }
 
-      const sy = (0.9 + wave * 0.75 + rng() * 0.35) * (0.85 + fadeOut * 0.35);
-      const sxz = 1.65 + wave * 0.65 + rng() * 0.45;
-      pushTuft(x, z, sxz, sy, 0.08, 0.0);
+  // 4F. Grama original da BT espalhada nas áreas verdes livres de MT e AT (respeitando 100% ExclusionZone[])
+  for (const zone of extraGrassZones) {
+    let added = 0;
+    let attempts = 0;
+    const maxAttempts = zone.count * 5;
+    while (added < zone.count && attempts < maxAttempts) {
+      attempts++;
+      const ang = rng() * Math.PI * 2;
+      const rad = Math.sqrt(rng()) * zone.radius;
+      const wx = zone.centerX + Math.cos(ang) * rad;
+      const wz = zone.centerZ + Math.sin(ang) * rad;
+      if (isPointInExclusionZones(wx, wz, zone.exclusions, 0.35)) continue;
+
+      const wave = grassDensityNoise(wx, wz);
+      colTmp.copy(colLush).lerp(colSunlit, wave * 0.65);
+      const col = colTmp
+        .clone()
+        .offsetHSL((rng() - 0.5) * 0.016, (rng() - 0.5) * 0.04, (rng() - 0.5) * 0.05);
+      grassTufts.push({
+        x: wx,
+        y: 0.02,
+        z: wz,
+        sx: 0.9 + rng() * 0.45,
+        sy: 0.65 + wave * 0.55 + rng() * 0.25,
+        sz: 0.9 + rng() * 0.45,
+        rotY: rng() * Math.PI * 2,
+        tiltX: (rng() - 0.5) * 0.12,
+        tiltZ: (rng() - 0.5) * 0.12,
+        col,
+      });
+      added++;
     }
   }
 
   const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassTufts.length);
   grassMesh.castShadow = false;
   grassMesh.receiveShadow = true;
+  grassMesh.frustumCulled = false;
   grassTufts.forEach((g, idx) => {
     dummy.position.set(g.x, g.y, g.z);
     dummy.rotation.set(g.tiltX, g.rotY, g.tiltZ);
@@ -939,10 +1140,17 @@ export function buildVegetation(): VegetationSystem {
     let x = 0;
     let z = 0;
     if (i < 95) {
-      // Bordas do caminho de terra
-      z = b.zMax + 1.2 + rng() * 52.0;
-      const sideSign = rng() < 0.5 ? -1 : 1;
-      x = getDirtRoadCenterX(z) + sideSign * (1.72 + rng() * 1.9);
+      if (isHighway) {
+        // Bordas do acostamento e cerca de madeira da rodovia
+        x = -75 + rng() * 150;
+        const sideSign = rng() < 0.5 ? -1 : 1;
+        z = getHighwayCenterZ(x) + sideSign * (6.3 + rng() * 3.4);
+      } else {
+        // Bordas do caminho de terra original
+        z = b.zMax + 1.2 + rng() * 52.0;
+        const sideSign = rng() < 0.5 ? -1 : 1;
+        x = getDirtRoadCenterX(z) + sideSign * (1.72 + rng() * 1.9);
+      }
     } else if (i < 155) {
       // Perímetro externo da mureta/cerca
       const side = Math.floor(rng() * 4);
@@ -990,8 +1198,9 @@ export function buildVegetation(): VegetationSystem {
   const dryClumpsMesh = new THREE.InstancedMesh(grassGeo, dryClumpMat, dryClumps.length);
   dryClumpsMesh.castShadow = false;
   dryClumpsMesh.receiveShadow = true;
+  dryClumpsMesh.frustumCulled = false;
   dryClumps.forEach((c, idx) => {
-    dummy.position.set(c.x, c.y, c.z);
+    dummy.position.set(c.x + btOx, c.y + btOy, c.z + btOz);
     dummy.rotation.set((rng() - 0.5) * 0.14, c.rotY, (rng() - 0.5) * 0.14);
     dummy.scale.set(c.sx, c.sy, c.sz);
     dummy.updateMatrix();
@@ -1036,10 +1245,17 @@ export function buildVegetation(): VegetationSystem {
     let x = 0;
     let z = 0;
     if (i < 90) {
-      // Acostamento da estrada de terra
-      z = b.zMax + 0.6 + rng() * 46.0;
-      const sideSign = rng() < 0.5 ? -1 : 1;
-      x = getDirtRoadCenterX(z) + sideSign * (1.35 + rng() * 1.85);
+      if (isHighway) {
+        // Pedras discretas na margem externa do acostamento da rodovia
+        x = -65 + rng() * 130;
+        const sideSign = rng() < 0.5 ? -1 : 1;
+        z = getHighwayCenterZ(x) + sideSign * (5.9 + rng() * 2.2);
+      } else {
+        // Acostamento da estrada de terra original
+        z = b.zMax + 0.6 + rng() * 46.0;
+        const sideSign = rng() < 0.5 ? -1 : 1;
+        x = getDirtRoadCenterX(z) + sideSign * (1.35 + rng() * 1.85);
+      }
     } else {
       // Borda externa da mureta do cercado
       const side = Math.floor(rng() * 4);
@@ -1059,7 +1275,7 @@ export function buildVegetation(): VegetationSystem {
       }
     }
 
-    if (isInsideCompound(x, z, 0.16)) continue;
+    if (isInsideCompound(x, z, 0.16) || (isHighway && getHighwayExclusionInfo(x, z, envPreset).distToHighway < 4.5)) continue;
     const y = getTerrainHeight(x, z);
     const base = 0.62 + rng() * 1.15;
     const col = stonePalette[i % stonePalette.length]
@@ -1082,8 +1298,9 @@ export function buildVegetation(): VegetationSystem {
   const stonesMesh = new THREE.InstancedMesh(stoneGeo, stoneMat, stones.length);
   stonesMesh.castShadow = false;
   stonesMesh.receiveShadow = true;
+  stonesMesh.frustumCulled = false;
   stones.forEach((st, idx) => {
-    dummy.position.set(st.x, st.y, st.z);
+    dummy.position.set(st.x + btOx, st.y + btOy, st.z + btOz);
     dummy.rotation.set(st.rx, st.ry, st.rz);
     dummy.scale.set(st.sx, st.sy, st.sz);
     dummy.updateMatrix();

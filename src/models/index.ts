@@ -22,6 +22,7 @@ export interface SBSAssembly {
   equipmentGroups: Map<EquipmentId, THREE.Group>;
   shelter: ShelterController;
   indicators: BlinkingIndicator[];
+  dishWorldPositions: THREE.Vector3[];
   dispose(): void;
 }
 
@@ -41,7 +42,7 @@ function tagEquipmentMeshes(group: THREE.Group, id: EquipmentId): void {
  */
 export function buildSBSStation(
   pbr: PBRLibrary,
-  remoteDishTarget: THREE.Vector3,
+  remoteDishTargets: THREE.Vector3 | THREE.Vector3[],
   tier: SiteTier = ACTIVE_SITE_TIER
 ): SBSAssembly {
   const root = new THREE.Group();
@@ -63,21 +64,21 @@ export function buildSBSStation(
     maxIntensity: 3.2,
   });
 
-  // 01 — Antena Omni (topo da torre)
-  const omni = buildAntenaOmni(pbr);
+  // 01 — Antena Omni (topo da torre; adiciona 3 setoriais na variante AT)
+  const omni = buildAntenaOmni(pbr, tier);
   tagEquipmentMeshes(omni, '01');
   equipmentGroups.set('01', omni);
   root.add(omni);
 
-  // 05 — Rádio Enlace (terço superior voltado à torre remota)
-  const enlace = buildRadioEnlace(pbr, remoteDishTarget);
+  // 05 — Rádio Enlace (1 parabólica em BT/MT; 2 parabólicas opostas na AT)
+  const enlace = buildRadioEnlace(pbr, remoteDishTargets);
   tagEquipmentMeshes(enlace, '05');
   equipmentGroups.set('05', enlace);
   root.add(enlace);
 
-  // Conjunto de solo conforme a variante (BT compacto vs MT/AT container preservado)
+  // Conjunto de solo conforme a variante (BT compacto vs MT/AT container climatizado)
   const groundVariant =
-    tier === 'BT' ? buildGroundVariantBT(pbr) : buildGroundVariantMT(pbr);
+    tier === 'BT' ? buildGroundVariantBT(pbr) : buildGroundVariantMT(pbr, tier);
 
   // 04 — Gabinete Outdoor Compacto (BT) ou Container Abrigo (MT/AT)
   tagEquipmentMeshes(groundVariant.shelter.group, '04');
@@ -112,6 +113,7 @@ export function buildSBSStation(
     equipmentGroups,
     shelter: groundVariant.shelter,
     indicators,
+    dishWorldPositions: (enlace.userData.dishWorldPositions as THREE.Vector3[]) ?? [],
     dispose() {
       groundVariant.shelter.dispose();
       groundVariant.disposeExtra?.();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
+import { SiteTier } from '../presets/siteConfig';
 import {
   TOWER_OMNI_MOUNT_Y,
   TOWER_TRAY_X,
@@ -13,7 +14,7 @@ import {
  * - Suportes metálicos galvanizados afastadores com abraçadeiras e parafusos
  * - Conector coaxial inferior com vedação e cabo jumper RF descendo ao esteiramento
  */
-export function buildAntenaOmni(pbr: PBRLibrary): THREE.Group {
+export function buildAntenaOmni(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Equipment_01_AntenaOmni';
 
@@ -149,6 +150,46 @@ export function buildAntenaOmni(pbr: PBRLibrary): THREE.Group {
       )
     );
   });
+
+  // Acessórios extras na variante AT: 3 antenas setoriais painel (120°) no topo da mesma torre base
+  if (tier === 'AT') {
+    const sectorY = mountY - 1.65;
+    const sectorR = getTowerHalfWidthAtY(sectorY) + 0.56;
+    const panelGeo = new THREE.BoxGeometry(0.32, 1.85, 0.16);
+    for (let s = 0; s < 3; s++) {
+      const ang = (s / 3) * Math.PI * 2 + Math.PI / 6;
+      const sx = Math.cos(ang) * sectorR;
+      const sz = Math.sin(ang) * sectorR;
+      const ix = Math.cos(ang) * (sectorR - 0.52);
+      const iz = Math.sin(ang) * (sectorR - 0.52);
+
+      group.add(
+        createStrut(
+          new THREE.Vector3(ix, sectorY + 0.45, iz),
+          new THREE.Vector3(sx, sectorY + 0.45, sz),
+          0.024,
+          pbr.galvanized,
+          6
+        )
+      );
+      group.add(
+        createStrut(
+          new THREE.Vector3(ix, sectorY - 0.45, iz),
+          new THREE.Vector3(sx, sectorY - 0.45, sz),
+          0.024,
+          pbr.galvanized,
+          6
+        )
+      );
+
+      const panel = new THREE.Mesh(panelGeo, pbr.whiteFiberglass);
+      panel.position.set(sx, sectorY, sz);
+      panel.rotation.y = -ang + Math.PI / 2;
+      panel.castShadow = true;
+      panel.receiveShadow = true;
+      group.add(panel);
+    }
+  }
 
   // Hitbox invisível confortável no topo da torre para seleção limpa de 01 mesmo na visão geral
   const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.4, 2.2), pbr.hitProxyMaterial);

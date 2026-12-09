@@ -6,16 +6,190 @@ import { CameraController } from './core/CameraController';
 import { EquipmentSnapshotter } from './core/EquipmentSnapshotter';
 import { InteractionManager } from './core/InteractionManager';
 import { SceneManager } from './core/SceneManager';
-import { EquipmentId, EquipmentSpec, getEquipmentById } from './data/sbsEquipment';
+import {
+  EquipmentId,
+  EquipmentSpec,
+  getEquipmentById,
+  getHeroCameraPose,
+  getMenuCameraPose,
+} from './data/sbsEquipment';
+import {
+  SecurityFacilityBuildResult,
+  buildSecurityFacility,
+} from './environment/facilities/SecurityFacilityFactory';
+import {
+  RuralHighwayBuildResult,
+  buildRuralHighway,
+  getHighwayCenterZ,
+} from './environment/RuralHighway';
 import { buildTerrainAndYard } from './environment/TerrainAndYard';
-import { buildVegetation } from './environment/Vegetation';
-import { createPBRLibrary } from './materials/pbrLibrary';
-import { buildSBSStation } from './models';
-import { ACTIVE_SITE_TIER, getActiveSiteConfig } from './presets/siteConfig';
+import { buildUrbanDenseAT } from './environment/UrbanDenseAT';
+import { UrbanEnvironmentResult, buildUrbanSuburbMT } from './environment/UrbanSuburbMT';
+import {
+  ExclusionZone,
+  ExtraGrassZone,
+  ExtraTreeSpot,
+  buildVegetation,
+} from './environment/Vegetation';
+import { PBRLibrary, createPBRLibrary } from './materials/pbrLibrary';
+import { SBSAssembly, buildSBSStation } from './models';
+import { TOWER_OMNI_MOUNT_Y, getTowerHalfWidthAtY } from './models/TorreTransmissao';
+import {
+  ACTIVE_ENVIRONMENT,
+  ACTIVE_SITE_TIER,
+  DEFAULT_FORCE_BY_TIER,
+  SECURITY_FORCE_META,
+  SiteSceneConfig,
+  SiteTier,
+  TIER_WORLD_OFFSETS,
+  getActiveSiteConfig,
+  getCurrentEnvironment,
+  getCurrentSiteTier,
+  getSceneConfig,
+  hasComandoRegional,
+  hasRuralHighway,
+  setSceneConfig,
+} from './presets/siteConfig';
+import { RFTowerNode, buildRFSignalSystem } from './systems/RFSignalSystem';
+import { TrafficSystem, VtrAgent, buildTrafficSystem } from './systems/TrafficSystem';
 import { EquipmentDetailView } from './ui/EquipmentDetailView';
 import { EquipmentModal } from './ui/EquipmentModal';
 import { InteractionHint } from './ui/InteractionHint';
 import { StartMenu } from './ui/StartMenu';
+
+interface SharedPbrRegistry {
+  materials: Set<THREE.Material>;
+  textures: Set<THREE.Texture>;
+}
+
+function collectSharedPbr(pbr: PBRLibrary): SharedPbrRegistry {
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  const texKeys = [
+    'map',
+    'bumpMap',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'alphaMap',
+    'emissiveMap',
+  ] as const;
+
+  for (const val of Object.values(pbr)) {
+    if (val instanceof THREE.Material) {
+      materials.add(val);
+      const record = val as unknown as Record<string, unknown>;
+      for (const k of texKeys) {
+        const tex = record[k];
+        if (tex instanceof THREE.Texture) {
+          textures.add(tex);
+        }
+      }
+    }
+  }
+  return { materials, textures };
+}
+
+function disposeSubtree(root: THREE.Object3D, shared: SharedPbrRegistry): void {
+  const texKeys = [
+    'map',
+    'bumpMap',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'alphaMap',
+    'emissiveMap',
+  ] as const;
+  const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.Line || obj instanceof THREE.Points) {
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        if (mat && !shared.materials.has(mat) && !disposedMats.has(mat)) {
+          disposedMats.add(mat);
+          const record = mat as unknown as Record<string, unknown>;
+          for (const k of texKeys) {
+            const tex = record[k];
+            if (tex instanceof THREE.Texture && !shared.textures.has(tex)) {
+              tex.dispose();
+            }
+          }
+          mat.dispose();
+        }
+      }
+    }
+  });
+}
+
+/**
+ * Conecta duas pontas viárias existentes usando apenas um plano plano com o material de asfalto já existente.
+ */
+function createRoadConnectorMesh(
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  width: number,
+  y: number,
+  material: THREE.Material
+): THREE.Mesh {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const geo = new THREE.PlaneGeometry(width, len);
+  const uv = geo.attributes.uv;
+  const vReps = len / 12.0;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setY(i, uv.getY(i) * vReps);
+  }
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = Math.atan2(x2 - x1, z2 - z1);
+  mesh.position.set((x1 + x2) * 0.5, y, (z1 + z2) * 0.5);
+  mesh.receiveShadow = true;
+  mesh.updateMatrix();
+  mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+
+type VegetationBuildResult = ReturnType<typeof buildVegetation>;
+type BlinkingIndicator = SBSAssembly['indicators'][number];
+
+interface WorldVertexNode {
+  tier: SiteTier;
+  rootGroup: THREE.Group;
+  offset: readonly [number, number, number];
+  station: SBSAssembly;
+  btEnvGroup: THREE.Group | null;
+  urbanEnv: UrbanEnvironmentResult | null;
+  ruralHighway: RuralHighwayBuildResult | null;
+  facility: SecurityFacilityBuildResult | null;
+  vegetation: VegetationBuildResult | null;
+  traffic: TrafficSystem;
+}
+
+export interface SBSViewerAPI {
+  setSceneConfig(next: Partial<SiteSceneConfig>): SiteSceneConfig;
+  getSceneConfig(): Readonly<SiteSceneConfig>;
+  getRenderInfo(): {
+    calls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+    paused: boolean;
+  };
+  dispose(): void;
+}
+
+declare global {
+  interface Window {
+    SBSViewer?: SBSViewerAPI;
+  }
+}
 
 function bootstrap(): void {
   initGSAP();
@@ -25,32 +199,32 @@ function bootstrap(): void {
 
   let isStarted = false;
   let startTransitionTl: gsap.core.Timeline | null = null;
-  let interaction: InteractionManager | null = null;
 
   const interactionHint = new InteractionHint();
   const bootCurtain = document.getElementById('boot-curtain');
+  const topControlsBar = document.getElementById('top-controls-bar');
   const topMenuBtn = document.getElementById('top-menu-btn') as HTMLButtonElement | null;
-  let topMenuTween: gsap.core.Tween | null = null;
+  const topForceLabel = document.getElementById('top-force-label');
+  const topTierPills = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#top-tier-switcher .top-tier-pill')
+  );
+  let topBarTween: gsap.core.Tween | null = null;
 
-  if (topMenuBtn) {
-    gsap.set(topMenuBtn, { autoAlpha: 0, y: -10 });
-    topMenuBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    topMenuBtn.addEventListener('pointerup', (e) => e.stopPropagation());
+  if (topControlsBar) {
+    gsap.set(topControlsBar, { autoAlpha: 0, y: -10 });
+    topControlsBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+    topControlsBar.addEventListener('pointerup', (e) => e.stopPropagation());
   }
 
-  const setTopMenuVisible = (visible: boolean): void => {
-    if (!topMenuBtn) return;
-    topMenuTween?.kill();
-    topMenuBtn.classList.toggle('is-visible', visible);
-    topMenuBtn.setAttribute('aria-hidden', String(!visible));
-    topMenuBtn.disabled = !visible;
-    const dur = camCtrl.isReducedMotion() ? 0.01 : visible ? 0.32 : 0.2;
-    topMenuTween = gsap.to(topMenuBtn, {
-      autoAlpha: visible ? 1 : 0,
-      y: visible ? 0 : -10,
-      duration: dur,
-      ease: visible ? 'power3.out' : 'power2.in',
+  const syncTopControls = (cfg: SiteSceneConfig): void => {
+    topTierPills.forEach((btn) => {
+      const active = btn.dataset.tier === cfg.tier;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', String(active));
     });
+    if (topForceLabel) {
+      topForceLabel.textContent = SECURITY_FORCE_META[cfg.force].shortBadge;
+    }
   };
 
   let startMenu: StartMenu | null = null;
@@ -66,74 +240,423 @@ function bootstrap(): void {
     });
   };
 
-  // 1. Motor 3D, iluminação física, domo de céu e PMREM
+  // 1. Motor 3D, iluminação física, domo de céu, PMREM e pausa automática de GPU em background
   const sceneManager = new SceneManager(container, onFirstFrame);
   const pbr = createPBRLibrary(sceneManager.renderer.capabilities.getMaxAnisotropy());
+  const sharedPbr = collectSharedPbr(pbr);
 
-  // 2. Ambiente em campo aberto (conforme variante ativa BT / MT / AT)
-  const siteConfig = getActiveSiteConfig(ACTIVE_SITE_TIER);
-  const env = buildTerrainAndYard(pbr, ACTIVE_SITE_TIER);
-  sceneManager.scene.add(env.group);
+  // 2. Plano contínuo texturizado (reusa pbr.terrain) eliminando qualquer área sem textura durante o voo entre torres
+  const chunkBaseGroup = new THREE.Group();
+  chunkBaseGroup.name = 'UnifiedTriangleChunkBase';
+  const baseHorizonGeo = new THREE.PlaneGeometry(1800, 1800, 24, 24);
+  baseHorizonGeo.rotateX(-Math.PI / 2);
+  const bhUv = baseHorizonGeo.attributes.uv;
+  const bhScale = 1800 / 380;
+  for (let i = 0; i < bhUv.count; i++) {
+    bhUv.setXY(i, bhUv.getX(i) * bhScale, bhUv.getY(i) * bhScale);
+  }
+  const bhPos = baseHorizonGeo.attributes.position;
+  const bhCols = new Float32Array(bhPos.count * 3);
+  const cGrassA = new THREE.Color(0x5f743d);
+  const cGrassB = new THREE.Color(0x737e49);
+  const cTmp = new THREE.Color();
+  for (let i = 0; i < bhPos.count; i++) {
+    const x = bhPos.getX(i);
+    const z = bhPos.getZ(i);
+    const mixVal = 0.5 + 0.5 * Math.sin(x * 0.015 + 0.4) * Math.cos(z * 0.014 - 0.6);
+    cTmp.copy(cGrassA).lerp(cGrassB, mixVal * 0.65);
+    bhCols[i * 3] = cTmp.r;
+    bhCols[i * 3 + 1] = cTmp.g;
+    bhCols[i * 3 + 2] = cTmp.b;
+  }
+  baseHorizonGeo.setAttribute('color', new THREE.BufferAttribute(bhCols, 3));
+  const baseHorizon = new THREE.Mesh(baseHorizonGeo, pbr.terrain);
+  baseHorizon.position.set(0, -0.06, -20);
+  baseHorizon.receiveShadow = true;
+  baseHorizon.updateMatrix();
+  baseHorizon.matrixAutoUpdate = false;
+  chunkBaseGroup.add(baseHorizon);
 
-  const vegetation = buildVegetation();
-  sceneManager.scene.add(vegetation.group);
+  // 3. Instancia os 3 mundos já existentes SIMULTANEAMENTE no mesmo chunk em triângulo
+  //    BT: fundo-centro (0, 0, -240) | MT: frente-esquerda (-220, 0, +160) | AT: frente-direita (+220, 0, +160)
+  const envPreset = getCurrentEnvironment();
+  const btOff = TIER_WORLD_OFFSETS.BT;
+  const mtOff = TIER_WORLD_OFFSETS.MT;
+  const atOff = TIER_WORLD_OFFSETS.AT;
 
-  // 3. Montagem integrada dos 6 equipamentos da SBS
-  const station = buildSBSStation(pbr, env.remoteDishTarget, ACTIVE_SITE_TIER);
-  sceneManager.scene.add(station.root);
+  const btWorldVec = new THREE.Vector3(...btOff);
+  const mtWorldVec = new THREE.Vector3(...mtOff);
+  const atWorldVec = new THREE.Vector3(...atOff);
 
-  const snapshotter = new EquipmentSnapshotter(
-    sceneManager.renderer,
-    station.equipmentGroups,
-    sceneManager.scene.environment,
-    { '03': pbr.teltronicLogoReady }
+  const localAim = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 =>
+    new THREE.Vector3(to.x - from.x, 29.0, to.z - from.z);
+
+  const vertices = new Map<SiteTier, WorldVertexNode>();
+  const allIndicators: BlinkingIndicator[] = [];
+  const allVtrAgents: VtrAgent[] = [];
+  const stationsByTier = new Map<SiteTier, Map<EquipmentId, THREE.Group>>();
+
+  // --- VÉRTICE BT (fundo-centro: Campo Aberto / Rodovia + SISPEN) ---
+  setSceneConfig({ tier: 'BT', force: DEFAULT_FORCE_BY_TIER.BT, showRFSignals: true });
+  const btGroup = new THREE.Group();
+  btGroup.name = 'WorldVertex_BT';
+  btGroup.position.set(...btOff);
+
+  const btEnv = buildTerrainAndYard(pbr, 'BT', envPreset, false);
+  btGroup.add(btEnv.group);
+
+  const btHighway = hasRuralHighway(envPreset) ? buildRuralHighway(pbr, envPreset) : null;
+  if (btHighway) btGroup.add(btHighway.group);
+
+  const btFacility = hasComandoRegional(envPreset)
+    ? buildSecurityFacility(pbr, { tier: 'BT', force: 'SISPEN' })
+    : null;
+  if (btFacility) btGroup.add(btFacility.group);
+
+  const btStation = buildSBSStation(pbr, [localAim(btWorldVec, atWorldVec)], 'BT');
+  btGroup.add(btStation.root);
+
+  const btTraffic = buildTrafficSystem(pbr, 'BT', envPreset, 'SISPEN', btOff);
+  btGroup.add(btTraffic.group);
+
+  sceneManager.scene.add(btGroup);
+  stationsByTier.set('BT', btStation.equipmentGroups);
+  allIndicators.push(...btStation.indicators);
+  allVtrAgents.push(...btTraffic.getVtrAgents());
+  vertices.set('BT', {
+    tier: 'BT',
+    rootGroup: btGroup,
+    offset: btOff,
+    station: btStation,
+    btEnvGroup: btEnv.group,
+    urbanEnv: null,
+    ruralHighway: btHighway,
+    facility: btFacility,
+    vegetation: null,
+    traffic: btTraffic,
+  });
+
+  // --- VÉRTICE MT (frente-esquerda: Bairro Metropolitano + CBMT) ---
+  setSceneConfig({ tier: 'MT', force: DEFAULT_FORCE_BY_TIER.MT, showRFSignals: true });
+  const mtGroup = new THREE.Group();
+  mtGroup.name = 'WorldVertex_MT';
+  mtGroup.position.set(...mtOff);
+
+  const mtUrbanEnv = buildUrbanSuburbMT(pbr, false);
+  mtGroup.add(mtUrbanEnv.group);
+
+  const mtFacility = buildSecurityFacility(pbr, {
+    tier: 'MT',
+    force: 'CBMT',
+    drivewayZMax: 14.8,
+  });
+  mtGroup.add(mtFacility.group);
+
+  const mtStation = buildSBSStation(pbr, [localAim(mtWorldVec, atWorldVec)], 'MT');
+  mtGroup.add(mtStation.root);
+
+  const mtTraffic = buildTrafficSystem(pbr, 'MT', envPreset, 'CBMT', mtOff);
+  mtGroup.add(mtTraffic.group);
+
+  sceneManager.scene.add(mtGroup);
+  stationsByTier.set('MT', mtStation.equipmentGroups);
+  allIndicators.push(...mtStation.indicators);
+  allVtrAgents.push(...mtTraffic.getVtrAgents());
+  vertices.set('MT', {
+    tier: 'MT',
+    rootGroup: mtGroup,
+    offset: mtOff,
+    station: mtStation,
+    btEnvGroup: null,
+    urbanEnv: mtUrbanEnv,
+    ruralHighway: null,
+    facility: mtFacility,
+    vegetation: null,
+    traffic: mtTraffic,
+  });
+
+  // --- VÉRTICE AT (frente-direita: Centro Metropolitano Denso + CR 2 Pavimentos) ---
+  setSceneConfig({ tier: 'AT', force: DEFAULT_FORCE_BY_TIER.AT, showRFSignals: true });
+  const atGroup = new THREE.Group();
+  atGroup.name = 'WorldVertex_AT';
+  atGroup.position.set(...atOff);
+
+  const atUrbanEnv = buildUrbanDenseAT(pbr, false);
+  atGroup.add(atUrbanEnv.group);
+
+  const atFacility = buildSecurityFacility(pbr, {
+    tier: 'AT',
+    force: 'PM_CR',
+    drivewayZMax: 14.8,
+  });
+  atGroup.add(atFacility.group);
+
+  // 2 parabólicas opostas na AT apontando diretamente para BT e MT
+  const atStation = buildSBSStation(
+    pbr,
+    [localAim(atWorldVec, btWorldVec), localAim(atWorldVec, mtWorldVec)],
+    'AT'
   );
+  atGroup.add(atStation.root);
 
-  const allIndicators = [
-    ...station.indicators,
+  const atTraffic = buildTrafficSystem(pbr, 'AT', envPreset, 'PM_CR', atOff);
+  atGroup.add(atTraffic.group);
+
+  sceneManager.scene.add(atGroup);
+  stationsByTier.set('AT', atStation.equipmentGroups);
+  allIndicators.push(...atStation.indicators);
+  allVtrAgents.push(...atTraffic.getVtrAgents());
+  vertices.set('AT', {
+    tier: 'AT',
+    rootGroup: atGroup,
+    offset: atOff,
+    station: atStation,
+    btEnvGroup: null,
+    urbanEnv: atUrbanEnv,
+    ruralHighway: null,
+    facility: atFacility,
+    vegetation: null,
+    traffic: atTraffic,
+  });
+
+  // 4. Conexões Viárias Simples ligando as pontas das vias já existentes (mesmos materiais de asfalto)
+  // MT ↔ AT: liga a avenida frontal (z ≈ 179.5) e a traseira (z ≈ 140.5) sobre a faixa de transição X = [-52, +32]
+  chunkBaseGroup.add(
+    createRoadConnectorMesh(
+      mtOff[0] + 168,
+      mtOff[2] + 19.5,
+      atOff[0] - 188,
+      atOff[2] + 19.8,
+      10.8,
+      0.052,
+      pbr.urbanAsphalt
+    )
+  );
+  chunkBaseGroup.add(
+    createRoadConnectorMesh(
+      mtOff[0] + 168,
+      mtOff[2] - 19.5,
+      atOff[0] - 188,
+      atOff[2] - 19.5,
+      9.0,
+      0.048,
+      pbr.urbanAsphalt
+    )
+  );
+  // MT ↔ BT: liga a transversal leste da MT (x = -181.5, z = +12) à ponta oeste da rodovia da BT
+  chunkBaseGroup.add(
+    createRoadConnectorMesh(
+      mtOff[0] + 38.5,
+      mtOff[2] - 148,
+      btOff[0] - 165,
+      btOff[2] + getHighwayCenterZ(-165),
+      8.2,
+      0.05,
+      pbr.highwayAsphalt
+    )
+  );
+  // AT ↔ BT: liga a transversal oeste da AT (x = +199, z = -8) à ponta leste da rodovia da BT
+  chunkBaseGroup.add(
+    createRoadConnectorMesh(
+      atOff[0] - 21.0,
+      atOff[2] - 168,
+      btOff[0] + 165,
+      btOff[2] + getHighwayCenterZ(165),
+      8.2,
+      0.05,
+      pbr.highwayAsphalt
+    )
+  );
+  sceneManager.scene.add(chunkBaseGroup);
+
+  // 4B. Vegetação Unificada (árvores originais + grama original da BT compartilhadas em BT, MT e AT em um único InstancedMesh!)
+  const translateTrees = (
+    spots: ExtraTreeSpot[],
+    off: readonly [number, number, number]
+  ): ExtraTreeSpot[] =>
+    spots.map((t) => ({
+      x: t.x + off[0],
+      y: t.y + off[1],
+      z: t.z + off[2],
+      scale: t.scale,
+      tintHex: t.tintHex,
+    }));
+
+  const translateExclusions = (
+    zones: ExclusionZone[],
+    off: readonly [number, number, number]
+  ): ExclusionZone[] =>
+    zones.map((z) => ({
+      xMin: z.xMin + off[0],
+      xMax: z.xMax + off[0],
+      zMin: z.zMin + off[2],
+      zMax: z.zMax + off[2],
+    }));
+
+  const extraTrees: ExtraTreeSpot[] = [
+    ...translateTrees(mtUrbanEnv.treeSpots, mtOff),
+    ...translateTrees(atUrbanEnv.treeSpots, atOff),
+  ];
+
+  const extraGrassZones: ExtraGrassZone[] = [
     {
-      mesh: env.remoteBeacon,
-      speed: 2.0,
-      phase: 1.4,
-      minIntensity: 0.35,
-      maxIntensity: 3.0,
+      centerX: mtOff[0],
+      centerZ: mtOff[2],
+      radius: 108,
+      exclusions: translateExclusions(mtUrbanEnv.exclusionZones, mtOff),
+      count: 2200,
+    },
+    {
+      centerX: atOff[0],
+      centerZ: atOff[2],
+      radius: 112,
+      exclusions: translateExclusions(atUrbanEnv.exclusionZones, atOff),
+      count: 1600,
     },
   ];
 
-  // 4. Câmera inicia em Modo Menu (pose aberta, idle suave, OrbitControls travado)
+  const unifiedVegetation = buildVegetation(envPreset, {
+    btOffset: btOff,
+    extraTrees,
+    extraGrassZones,
+  });
+  sceneManager.scene.add(unifiedVegetation.group);
+
+  // 5. Conexão das 3 Torres em Anel pela ANTENA OMNI (01) + Handover Automático das VTRs
+  sceneManager.scene.updateMatrixWorld(true);
+
+  const omniOutX = getTowerHalfWidthAtY(TOWER_OMNI_MOUNT_Y) + 1.08;
+  const omniPos = (
+    off: readonly [number, number, number],
+    side: 1 | -1
+  ): THREE.Vector3 =>
+    new THREE.Vector3(
+      off[0] + side * omniOutX,
+      off[1] + TOWER_OMNI_MOUNT_Y + (side === 1 ? 3.25 : 3.05),
+      off[2]
+    );
+
+  // Ligações diretas saindo das hastes das Antenas Omni (01) no topo de cada torre
+  const btOmniLeft = omniPos(btOff, -1);
+  const btOmniRight = omniPos(btOff, 1);
+  const mtOmniRight = omniPos(mtOff, 1);
+  const atOmniLeft = omniPos(atOff, -1);
+
+  const towerNodes: RFTowerNode[] = (['BT', 'MT', 'AT'] as const).map((t) => {
+    const off = TIER_WORLD_OFFSETS[t];
+    return {
+      basePosition: new THREE.Vector3(off[0], off[1], off[2]),
+      omniTopPosition: omniPos(off, 1),
+      coverageRadius: getActiveSiteConfig(t).rfCoverageRadius,
+    };
+  });
+
+  const rfSignal = buildRFSignalSystem({
+    linkPairs: [
+      [btOmniLeft, mtOmniRight],   // Antena Omni BT ↔ Antena Omni MT
+      [mtOmniRight, atOmniLeft],   // Antena Omni MT ↔ Antena Omni AT
+      [atOmniLeft, btOmniRight],   // Antena Omni AT ↔ Antena Omni BT
+    ],
+    towers: towerNodes,
+    vtrAgents: allVtrAgents,
+  });
+  sceneManager.scene.add(rfSignal.group);
+
+  // Define estado inicial no tier padrão (BT + SISPEN)
+  const initialConfig = setSceneConfig({
+    tier: ACTIVE_SITE_TIER,
+    force: DEFAULT_FORCE_BY_TIER[ACTIVE_SITE_TIER],
+    showRFSignals: true,
+  });
+
+  // 6. Câmera inicia em Modo Menu focada no vértice inicial + sombra direcional acompanhando o foco
   const camCtrl = new CameraController(
     sceneManager.camera,
     sceneManager.renderer.domElement
   );
+  sceneManager.focusShadowOn(TIER_WORLD_OFFSETS[initialConfig.tier]);
+  camCtrl.applyScenarioPoses(
+    getMenuCameraPose(initialConfig.tier, envPreset),
+    getHeroCameraPose(initialConfig.tier, envPreset),
+    initialConfig.tier,
+    true
+  );
+  syncTopControls(initialConfig);
+
+  const setTopBarVisible = (visible: boolean): void => {
+    if (!topControlsBar) return;
+    topBarTween?.kill();
+    topControlsBar.classList.toggle('is-visible', visible);
+    topControlsBar.setAttribute('aria-hidden', String(!visible));
+    if (topMenuBtn) topMenuBtn.disabled = !visible;
+    topTierPills.forEach((btn) => {
+      btn.disabled = !visible;
+    });
+
+    const dur = camCtrl.isReducedMotion() ? 0.01 : visible ? 0.32 : 0.2;
+    topBarTween = gsap.to(topControlsBar, {
+      autoAlpha: visible ? 1 : 0,
+      y: visible ? 0 : -10,
+      duration: dur,
+      ease: visible ? 'power3.out' : 'power2.in',
+    });
+  };
+
+  // Snapshotters por estação (criados sob demanda ao abrir "Ficha técnica completa")
+  const snapshotters = new Map<SiteTier, EquipmentSnapshotter>();
+  const getSnapshotter = (tier: SiteTier): EquipmentSnapshotter => {
+    let snap = snapshotters.get(tier);
+    if (!snap) {
+      snap = new EquipmentSnapshotter(
+        sceneManager.renderer,
+        vertices.get(tier)!.station.equipmentGroups,
+        sceneManager.scene.environment,
+        { '03': pbr.teltronicLogoReady }
+      );
+      snapshotters.set(tier, snap);
+    }
+    return snap;
+  };
 
   let selectedId: EquipmentId | null = null;
-  let shelterInteriorDiscovered = false;
+  let selectedTier: SiteTier = initialConfig.tier;
+  const discoveredInteriorByTier = new Set<SiteTier>();
   let detailRequestSeq = 0;
+
+  const closeAllSheltersExcept = (keepTier?: SiteTier): void => {
+    vertices.forEach((v, t) => {
+      if (t !== keepTier && v.station.shelter.isOpen()) {
+        v.station.shelter.setOpen(false);
+      }
+    });
+  };
 
   const detailView = new EquipmentDetailView({
     onClose: () => {
       detailRequestSeq++;
       if (isStarted) {
         camCtrl.controls.enabled = true;
-        setTopMenuVisible(true);
+        setTopBarVisible(true);
       }
     },
     onSelectConnected: async (connectedId) => {
-      selectEquipment(connectedId);
-      const nextSpec = getEquipmentById(connectedId);
+      const targetTier = selectedTier;
+      selectEquipment(connectedId, targetTier);
+      const nextSpec = getEquipmentById(connectedId, targetTier);
       const reqId = ++detailRequestSeq;
-      const snaps = await snapshotter.getSnapshotsAsync(nextSpec);
+      const snaps = await getSnapshotter(targetTier).getSnapshotsAsync(nextSpec);
       if (reqId !== detailRequestSeq || !isStarted) return;
       detailView.show(nextSpec, snaps);
     },
   });
 
   const openLearnMore = async (spec: EquipmentSpec) => {
+    const targetTier = selectedTier;
     const reqId = ++detailRequestSeq;
-    const snaps = await snapshotter.getSnapshotsAsync(spec);
+    const snaps = await getSnapshotter(targetTier).getSnapshotsAsync(spec);
     if (reqId !== detailRequestSeq || !isStarted) return;
     interactionHint.hideHoverTooltip();
-    setTopMenuVisible(false);
+    setTopBarVisible(false);
     camCtrl.controls.enabled = false;
     detailView.show(spec, snaps);
   };
@@ -141,20 +664,54 @@ function bootstrap(): void {
   const dismissSelection = () => {
     if (!isStarted || detailView.isOpen()) return;
     selectedId = null;
-    interaction?.setSelected(null);
+    interaction.setSelected(null);
     interactionHint.hideHoverTooltip();
     interactionHint.hideInteriorHintIfActive();
     modal.hide();
-    if (station.shelter.isOpen()) {
-      station.shelter.setOpen(false);
-    }
+    closeAllSheltersExcept();
     camCtrl.resetToOverview();
   };
 
-  const selectEquipment = (id: EquipmentId) => {
+  const focusVertex = (tier: SiteTier, immediateSnap = false, flyToHero = true): SiteSceneConfig => {
+    const updated = setSceneConfig({ tier, force: DEFAULT_FORCE_BY_TIER[tier] });
+    selectedTier = tier;
+    sceneManager.focusShadowOn(TIER_WORLD_OFFSETS[tier]);
+    syncTopControls(updated);
+    startMenu?.syncTier(tier);
+
+    if (flyToHero) {
+      if (detailView.isOpen()) detailView.close();
+      selectedId = null;
+      interaction.setSelected(null);
+      modal.hide();
+      interactionHint.hideHoverTooltip();
+      interactionHint.hideInteriorHintIfActive();
+      closeAllSheltersExcept();
+
+      // Voo vivo e contínuo pela cena acompanhando os enlaces da Antena Omni
+      camCtrl.applyScenarioPoses(
+        getMenuCameraPose(tier, envPreset),
+        getHeroCameraPose(tier, envPreset),
+        tier,
+        immediateSnap
+      );
+    }
+
+    return updated;
+  };
+
+  const selectEquipment = (id: EquipmentId, tier: SiteTier = getCurrentSiteTier()) => {
     if (!isStarted) return;
-    const spec = getEquipmentById(id);
+    if (tier !== getCurrentSiteTier()) {
+      // Atualiza o foco da estação/sombra/pills caso o usuário clique diretamente em outra torre do triângulo
+      focusVertex(tier, false, false);
+    }
+
+    const vertex = vertices.get(tier)!;
+    const siteConfig = getActiveSiteConfig(tier);
+    const spec = getEquipmentById(id, tier);
     selectedId = id;
+    selectedTier = tier;
 
     interactionHint.hideHoverTooltip();
     interactionHint.markFirstInteraction();
@@ -163,27 +720,29 @@ function bootstrap(): void {
       interactionHint.markInteriorInteraction();
     }
 
-    interaction?.setSelected(id);
+    interaction.setSelected(id, tier);
+    closeAllSheltersExcept(tier);
 
     if (spec.opensShelter) {
-      const wasClosed = !station.shelter.isOpen();
-      station.shelter.setOpen(true);
+      const wasClosed = !vertex.station.shelter.isOpen();
+      vertex.station.shelter.setOpen(true);
 
-      if (id === '04' && wasClosed && !shelterInteriorDiscovered) {
-        shelterInteriorDiscovered = true;
+      if (id === '04' && wasClosed && !discoveredInteriorByTier.has(tier)) {
+        discoveredInteriorByTier.add(tier);
         const hintMsg = siteConfig.externalTeltronic
           ? 'Toque no Rack interno para inspecionar'
           : 'Toque no Rack ou no Rádio interno para inspecionar';
         interactionHint.showInteriorHintOnce(0.5, hintMsg);
-        interaction?.playDiscoveryWave(
+        interaction.playDiscoveryWave(
           siteConfig.externalTeltronic ? ['02'] : ['02', '03'],
+          tier,
           0.56
         );
       }
     } else {
       interactionHint.hideInteriorHintIfActive();
-      if (station.shelter.isOpen()) {
-        station.shelter.setOpen(false);
+      if (vertex.station.shelter.isOpen()) {
+        vertex.station.shelter.setOpen(false);
       }
     }
 
@@ -193,18 +752,21 @@ function bootstrap(): void {
 
   const modal = new EquipmentModal(dismissSelection, openLearnMore);
 
-  interaction = new InteractionManager(
+  const interaction = new InteractionManager(
     sceneManager.camera,
     sceneManager.renderer.domElement,
-    station.equipmentGroups,
+    stationsByTier,
     {
       onSelect: selectEquipment,
       onDismiss: dismissSelection,
-      isShelterOpen: () => station.shelter.isOpen(),
-      onHoverChange: (hoveredId, clientX, clientY) => {
-        if (!isStarted || detailView.isOpen()) return;
-        if (hoveredId && hoveredId !== selectedId) {
-          const spec = getEquipmentById(hoveredId);
+      isShelterOpen: (tier) => vertices.get(tier)?.station.shelter.isOpen() ?? false,
+      onHoverChange: (hoveredId, hoveredTier, clientX, clientY) => {
+        if (!isStarted || detailView.isOpen() || modal.isVisible()) {
+          interactionHint.hideHoverTooltip();
+          return;
+        }
+        if (hoveredId && hoveredTier && (hoveredId !== selectedId || hoveredTier !== selectedTier)) {
+          const spec = getEquipmentById(hoveredId, hoveredTier);
           interactionHint.updateHoverTooltip(spec.shortName, clientX, clientY);
         } else {
           interactionHint.hideHoverTooltip();
@@ -214,7 +776,30 @@ function bootstrap(): void {
   );
   interaction.setEnabled(false);
 
-  // 5. Menu Inicial + Timeline GSAP de Transição Cinematográfica (Entrada e Retorno)
+  /**
+   * Contrato orientado a dados: alternar tier apenas desloca suavemente a câmera GSAP até o vértice
+   * (sem destruir nem remontar os mundos já carregados).
+   */
+  const applySceneConfig = (next: Partial<SiteSceneConfig>): SiteSceneConfig => {
+    const prev = getSceneConfig();
+    const updated = setSceneConfig(next);
+    rfSignal.setVisible(updated.showRFSignals);
+
+    if (updated.tier !== prev.tier && !startTransitionTl) {
+      focusVertex(updated.tier, false, true);
+    } else {
+      syncTopControls(updated);
+    }
+    return updated;
+  };
+
+  const switchTier = (tier: SiteTier): void => {
+    if (startTransitionTl) return;
+    if (tier === getCurrentSiteTier()) return;
+    focusVertex(tier, false, true);
+  };
+
+  // 7. Menu Inicial + Timeline GSAP de Transição Cinematográfica (Entrada e Retorno)
   const beginExperience = () => {
     if (isStarted || startTransitionTl) return;
 
@@ -225,13 +810,16 @@ function bootstrap(): void {
       onComplete: () => {
         startTransitionTl = null;
         isStarted = true;
-        interaction?.setEnabled(true);
-        setTopMenuVisible(true);
+        interaction.setEnabled(true);
+        setTopBarVisible(true);
         interactionHint.showInitialHint(0.2);
-        interaction?.playDiscoveryWave(
-          siteConfig.externalTeltronic
+        const tier = getCurrentSiteTier();
+        const cfg = getActiveSiteConfig(tier);
+        interaction.playDiscoveryWave(
+          cfg.externalTeltronic
             ? ['04', '03', '06', '05', '01']
             : ['04', '06', '05', '01'],
+          tier,
           0.25
         );
       },
@@ -247,8 +835,8 @@ function bootstrap(): void {
 
     detailRequestSeq++;
     isStarted = false;
-    setTopMenuVisible(false);
-    interaction?.setEnabled(false);
+    setTopBarVisible(false);
+    interaction.setEnabled(false);
     interactionHint.hideAll();
 
     if (detailView.isOpen()) {
@@ -256,12 +844,9 @@ function bootstrap(): void {
     }
 
     selectedId = null;
-    interaction?.setSelected(null);
+    interaction.setSelected(null);
     modal.hide();
-
-    if (station.shelter.isOpen()) {
-      station.shelter.setOpen(false);
-    }
+    closeAllSheltersExcept();
 
     const cameraBackTl = camCtrl.createReturnToMenuTimeline();
     const menuEnterTl = startMenu!.createEnterTimeline();
@@ -282,14 +867,30 @@ function bootstrap(): void {
     returnToMenu();
   });
 
-  startMenu = new StartMenu(beginExperience);
+  topTierPills.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetTier = btn.dataset.tier as SiteTier | undefined;
+      if (targetTier) {
+        switchTier(targetTier);
+      }
+    });
+  });
 
-  // 6. Loop de animação leve
-  sceneManager.addFrameCallback((elapsed) => {
+  startMenu = new StartMenu(beginExperience, switchTier, getCurrentSiteTier());
+
+  // 8. Loop único de animação para os 3 mundos simultâneos (pausa automática em background)
+  sceneManager.addFrameCallback((elapsed, delta) => {
     camCtrl.update(elapsed);
-    vegetation.update(elapsed);
 
-    for (const ind of allIndicators) {
+    unifiedVegetation.update(elapsed);
+    btTraffic.update(elapsed, delta);
+    mtTraffic.update(elapsed, delta);
+    atTraffic.update(elapsed, delta);
+    rfSignal.update(elapsed);
+
+    for (let i = 0; i < allIndicators.length; i++) {
+      const ind = allIndicators[i];
       const mat = ind.mesh.material as THREE.MeshStandardMaterial;
       const wave = 0.5 + 0.5 * Math.sin(elapsed * ind.speed + ind.phase);
       mat.emissiveIntensity = ind.minIntensity + wave * (ind.maxIntensity - ind.minIntensity);
@@ -298,31 +899,86 @@ function bootstrap(): void {
 
   sceneManager.start();
 
-  window.addEventListener('beforeunload', () => {
-    topMenuTween?.kill();
+  const handleExternalConfigEvent = (ev: Event) => {
+    const customEv = ev as CustomEvent<Partial<SiteSceneConfig>>;
+    if (customEv.detail && typeof customEv.detail === 'object') {
+      applySceneConfig(customEv.detail);
+    }
+  };
+  window.addEventListener('sbs:set-config', handleExternalConfigEvent);
+
+  const cleanupAll = () => {
+    window.removeEventListener('sbs:set-config', handleExternalConfigEvent);
+    topBarTween?.kill();
     startTransitionTl?.kill();
     startMenu?.dispose();
     detailView.dispose();
-    snapshotter.dispose();
-    interaction?.dispose();
+    interaction.dispose();
+    snapshotters.forEach((s) => s.dispose());
+    snapshotters.clear();
+
+    sceneManager.scene.remove(rfSignal.group);
+    rfSignal.dispose();
+
+    sceneManager.scene.remove(unifiedVegetation.group);
+    unifiedVegetation.dispose();
+
+    vertices.forEach((v) => {
+      sceneManager.scene.remove(v.rootGroup);
+      v.traffic.dispose();
+      v.station.dispose();
+      disposeSubtree(v.station.root, sharedPbr);
+      v.vegetation?.dispose();
+      v.facility?.dispose();
+      v.ruralHighway?.dispose();
+      v.urbanEnv?.dispose();
+      if (v.btEnvGroup) disposeSubtree(v.btEnvGroup, sharedPbr);
+    });
+    vertices.clear();
+
+    sceneManager.scene.remove(chunkBaseGroup);
+    disposeSubtree(chunkBaseGroup, sharedPbr);
+
     interactionHint.dispose();
     modal.dispose();
     camCtrl.dispose();
-    station.dispose();
-    vegetation.dispose();
     pbr.dispose();
     sceneManager.dispose();
-  });
+  };
+
+  window.addEventListener('beforeunload', cleanupAll);
+
+  window.SBSViewer = {
+    setSceneConfig: applySceneConfig,
+    getSceneConfig,
+    getRenderInfo: () => ({
+      calls: sceneManager.renderer.info.render.calls,
+      triangles: sceneManager.renderer.info.render.triangles,
+      geometries: sceneManager.renderer.info.memory.geometries,
+      textures: sceneManager.renderer.info.memory.textures,
+      paused: sceneManager.isPaused(),
+    }),
+    dispose: cleanupAll,
+  };
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__SBS_STATE__ = {
       isStarted: () => isStarted,
+      getSceneConfig,
+      setSceneConfig: applySceneConfig,
+      getCurrentTier: () => getCurrentSiteTier(),
+      getCurrentEnv: () => ACTIVE_ENVIRONMENT,
+      switchTier,
       beginExperience,
       returnToMenu,
       getSelectedId: () => selectedId,
-      isShelterOpen: () => station.shelter.isOpen(),
+      isShelterOpen: (tier: SiteTier = getCurrentSiteTier()) =>
+        vertices.get(tier)?.station.shelter.isOpen() ?? false,
+      getConnectedVtrCount: () => rfSignal.getConnectedVtrCount(),
+      getRenderInfo: () => window.SBSViewer?.getRenderInfo(),
       selectEquipment,
-      openLearnMore: (id: EquipmentId) => openLearnMore(getEquipmentById(id)),
+      openLearnMore: (id: EquipmentId) =>
+        openLearnMore(getEquipmentById(id, getCurrentSiteTier())),
       dismissSelection,
     };
   }

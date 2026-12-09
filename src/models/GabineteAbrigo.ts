@@ -21,7 +21,10 @@ export interface ShelterController {
  * - Degrau de concreto, janela de passagem (boot) recebendo o feixe coaxial, condensadora de AC e ramal elétrico
  * - Cutaway fluido via GSAP timeline que revela o Rack (02) e Rádio/ERB BT (03) totalmente clicáveis
  */
-export function buildGabineteAbrigo(pbr: PBRLibrary): ShelterController {
+export function buildGabineteAbrigo(
+  pbr: PBRLibrary,
+  acUnitCount: 1 | 2 = 1
+): ShelterController {
   const group = new THREE.Group();
   group.name = 'Equipment_04_GabineteAbrigo';
   group.position.copy(SHELTER_ORIGIN);
@@ -140,9 +143,9 @@ export function buildGabineteAbrigo(pbr: PBRLibrary): ShelterController {
     }
   }
 
-  // Teto corrugado (com material clonável para leve transparência no cutaway)
+  // Teto corrugado (opaco quando fechado para zero artefato de transparência; só habilita alpha no cutaway)
   const roofMat = pbr.corrugatedShelter.clone();
-  roofMat.transparent = true;
+  roofMat.transparent = false;
   const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.14), roofMat);
   roof.position.set(0, h + 0.06, 0);
   roof.castShadow = true;
@@ -177,33 +180,37 @@ export function buildGabineteAbrigo(pbr: PBRLibrary): ShelterController {
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Condensadora de Ar-Condicionado + Ramal Elétrico na parede -X
+  // 4. Condensadora(s) de Ar-Condicionado + Ramal Elétrico na parede -X
+  //    (MT: 1 unidade externa; AT: 2 unidades redundantes climatizadas)
   // ---------------------------------------------------------------------------
-  const acGroup = new THREE.Group();
-  acGroup.position.set(-halfW - 0.3, 1.52, -0.35);
-  const acBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.78, 0.94), pbr.cabinetGray);
-  acBox.castShadow = true;
-  acGroup.add(acBox);
+  const acZs = acUnitCount === 2 ? [-0.88, 0.22] : [-0.35];
+  acZs.forEach((acZ) => {
+    const acGroup = new THREE.Group();
+    acGroup.position.set(-halfW - 0.3, 1.52, acZ);
+    const acBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.78, 0.9), pbr.cabinetGray);
+    acBox.castShadow = true;
+    acGroup.add(acBox);
 
-  const fanCavity = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.28, 0.04, 18),
-    pbr.darkSteel
-  );
-  fanCavity.rotation.z = Math.PI / 2;
-  fanCavity.position.set(-0.23, 0, 0.12);
-  acGroup.add(fanCavity);
+    const fanCavity = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.28, 0.04, 14),
+      pbr.darkSteel
+    );
+    fanCavity.rotation.z = Math.PI / 2;
+    fanCavity.position.set(-0.23, 0, 0.12);
+    acGroup.add(fanCavity);
 
-  const fanRing = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.015, 6, 18), pbr.galvanized);
-  fanRing.rotation.y = Math.PI / 2;
-  fanRing.position.set(-0.25, 0, 0.12);
-  acGroup.add(fanRing);
+    const fanRing = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.015, 6, 14), pbr.galvanized);
+    fanRing.rotation.y = Math.PI / 2;
+    fanRing.position.set(-0.25, 0, 0.12);
+    acGroup.add(fanRing);
 
-  // Suportes em L sob a condensadora
-  [-0.32, 0.32].forEach((sz) => {
-    acGroup.add(createStrut(new THREE.Vector3(0.24, -0.42, sz), new THREE.Vector3(-0.24, -0.42, sz), 0.025, pbr.galvanized, 6));
-    acGroup.add(createStrut(new THREE.Vector3(0.24, -0.78, sz), new THREE.Vector3(-0.18, -0.42, sz), 0.02, pbr.galvanized, 6));
+    // Suportes em L sob a condensadora
+    [-0.3, 0.3].forEach((sz) => {
+      acGroup.add(createStrut(new THREE.Vector3(0.24, -0.42, sz), new THREE.Vector3(-0.24, -0.42, sz), 0.025, pbr.galvanized, 6));
+      acGroup.add(createStrut(new THREE.Vector3(0.24, -0.78, sz), new THREE.Vector3(-0.18, -0.42, sz), 0.02, pbr.galvanized, 6));
+    });
+    group.add(acGroup);
   });
-  group.add(acGroup);
 
   // Mastro elétrico de entrada (weatherhead) recebendo os cabos aéreos do poste
   const elecMast = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.85, 8), pbr.galvanized);
@@ -412,6 +419,8 @@ export function buildGabineteAbrigo(pbr: PBRLibrary): ShelterController {
     const dur = instant ? 0 : 0.72;
 
     if (nextOpen) {
+      roofMat.transparent = true;
+      roofMat.needsUpdate = true;
       setCutawayRaycasting(false);
       cutawayTl = gsap.timeline({ defaults: { ease: SBS_EASES.camera } });
       cutawayTl
@@ -443,7 +452,18 @@ export function buildGabineteAbrigo(pbr: PBRLibrary): ShelterController {
         .to(cutawayFront.position, { z: 0, duration: dur * 0.7 }, 'restore')
         .to(frontMat, { opacity: 1.0, duration: dur * 0.64 }, 'restore')
         .to(grilleMat, { opacity: 1.0, duration: dur * 0.64 }, 'restore')
-        .to(roofMat, { opacity: 1.0, duration: dur * 0.64 }, 'restore')
+        .to(
+          roofMat,
+          {
+            opacity: 1.0,
+            duration: dur * 0.64,
+            onComplete: () => {
+              roofMat.transparent = false;
+              roofMat.needsUpdate = true;
+            },
+          },
+          'restore'
+        )
         .to(doorPivot.rotation, { y: AJAR_DOOR_ANGLE, duration: dur * 0.7, ease: SBS_EASES.door }, 'restore+=0.12')
         .to(grillePivot.rotation, { y: AJAR_GRILLE_ANGLE, duration: dur * 0.72, ease: SBS_EASES.door }, 'restore+=0.16')
         .to(interiorLight, { intensity: 1.85, duration: dur * 0.7 }, 'restore');

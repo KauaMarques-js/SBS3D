@@ -92,6 +92,10 @@ export class EquipmentModal {
     );
   }
 
+  public isVisible(): boolean {
+    return this.isOpen;
+  }
+
   private requireEl(id: string): HTMLElement {
     const el = document.getElementById(id);
     if (!el) throw new Error(`Elemento de UI ausente: #${id}`);

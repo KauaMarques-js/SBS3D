@@ -1,34 +1,60 @@
 import gsap from 'gsap';
 import { SBS_EASES } from '../core/gsapSetup';
+import { SiteTier } from '../presets/siteConfig';
 
 /**
  * Tela de Menu Inicial cinematográfica sobre a cena 3D viva:
  * - Minimalista, responsiva, alto contraste com vinheta/desfoque leve
+ * - Seletor funcional de cenários BT • MT • AT com atualização imediata da cena 3D ao fundo
  * - Acionável por clique/toque no CTA ou pela tecla Enter
  * - Desaparece por completo via GSAP Timeline deixando a tela 100% limpa após iniciar
  */
 export class StartMenu {
   private readonly overlayEl: HTMLElement;
   private readonly startBtn: HTMLButtonElement;
+  private readonly startBtnLabel: HTMLElement | null;
   private readonly tierCards: HTMLButtonElement[];
   private readonly q: gsap.utils.SelectorFunc;
   private readonly onStartRequest: () => void;
+  private readonly onTierSelect: (tier: SiteTier) => void;
   private readonly reduceMotion: boolean;
 
+  private activeTier: SiteTier = 'BT';
   private started = false;
   private introTl: gsap.core.Timeline | null = null;
 
-  constructor(onStartRequest: () => void) {
+  constructor(
+    onStartRequest: () => void,
+    onTierSelect: (tier: SiteTier) => void,
+    initialTier: SiteTier = 'BT'
+  ) {
     this.onStartRequest = onStartRequest;
+    this.onTierSelect = onTierSelect;
+    this.activeTier = initialTier;
     this.overlayEl = this.requireEl('start-menu');
     this.startBtn = this.requireEl('btn-start-experience') as HTMLButtonElement;
+    this.startBtnLabel = this.startBtn.querySelector('span');
     this.tierCards = Array.from(this.overlayEl.querySelectorAll<HTMLButtonElement>('.tier-card'));
     this.q = gsap.utils.selector(this.overlayEl);
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    this.syncTier(initialTier);
     this.startBtn.addEventListener('click', this.handleTrigger);
     this.tierCards.forEach((card) => card.addEventListener('click', this.handleTierCardClick));
     window.addEventListener('keydown', this.handleKeyDown);
+  }
+
+  public syncTier(tier: SiteTier): void {
+    this.activeTier = tier;
+    this.tierCards.forEach((card) => {
+      const cardTier = card.dataset.tier as SiteTier | undefined;
+      const active = cardTier === tier;
+      card.classList.toggle('is-selected', active);
+      card.setAttribute('aria-checked', String(active));
+    });
+    if (this.startBtnLabel) {
+      this.startBtnLabel.textContent = `Explorar ERB ${tier}`;
+    }
   }
 
   private requireEl(id: string): HTMLElement {
@@ -39,24 +65,11 @@ export class StartMenu {
 
   private handleTierCardClick = (e: Event): void => {
     const card = e.currentTarget as HTMLButtonElement;
-    if (card.classList.contains('is-locked')) {
-      // Micro-feedback sutil via GSAP indicando que MT/AT ainda estão em desenvolvimento
-      if (!this.reduceMotion) {
-        gsap.fromTo(
-          card,
-          { x: -4 },
-          { x: 0, duration: 0.32, ease: 'elastic.out(1.2, 0.35)' }
-        );
-      }
-      return;
-    }
+    const tier = card.dataset.tier as SiteTier | undefined;
+    if (!tier || tier === this.activeTier) return;
 
-    // Clicar no card BT já selecionado destaca o CTA ou inicia com 2º clique natural
-    this.tierCards.forEach((c) => {
-      const active = c === card;
-      c.classList.toggle('is-selected', active);
-      c.setAttribute('aria-checked', String(active));
-    });
+    this.syncTier(tier);
+    this.onTierSelect(tier);
   };
 
   private handleTrigger = (): void => {

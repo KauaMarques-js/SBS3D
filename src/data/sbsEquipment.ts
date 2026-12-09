@@ -1,3 +1,12 @@
+import {
+  ACTIVE_ENVIRONMENT,
+  EnvironmentPreset,
+  SiteTier,
+  TIER_WORLD_OFFSETS,
+  getCurrentEnvironment,
+  getCurrentSiteTier,
+} from '../presets/siteConfig';
+
 export type EquipmentId = '01' | '02' | '03' | '04' | '05' | '06';
 
 export interface EquipmentSubItem {
@@ -47,18 +56,110 @@ export interface EquipmentSpec {
   camera: CameraPose;
 }
 
-export const MENU_CAMERA_POSE: CameraPose = {
+// Poses preservadas do preset original 'campo-aberto'
+export const OPEN_FIELD_MENU_CAMERA_POSE: CameraPose = {
   position: [34.0, 24.5, 43.5],
   target: [-1.2, 21.0, 0.0],
 };
 
-export const MENU_CAMERA_FOV = 52;
-export const HERO_CAMERA_FOV = 44;
-
-export const HERO_CAMERA_POSE: CameraPose = {
+export const OPEN_FIELD_HERO_CAMERA_POSE: CameraPose = {
   position: [31.0, 23.5, 40.5],
   target: [-1.4, 20.5, 0.0],
 };
+
+// Poses dedicadas ao preset 'rodovia-rural' (rodovia frontal + acesso da SBS + torre inteira com folga)
+export const HIGHWAY_MENU_CAMERA_POSE: CameraPose = {
+  position: [15.0, 25.5, 61.0],
+  target: [-1.0, 21.0, 2.0],
+};
+
+export const HIGHWAY_HERO_CAMERA_POSE: CameraPose = {
+  position: [12.0, 23.5, 58.0],
+  target: [-1.2, 20.5, 2.0],
+};
+
+// Poses dedicadas ao preset 'rodovia-cr' (tudo alinhado para a frente da rodovia: SBS, Guarita, CR e torre inteira com folga)
+export const CR_MENU_CAMERA_POSE: CameraPose = {
+  position: [22.0, 26.5, 68.0],
+  target: [6.5, 20.0, 1.0],
+};
+
+export const CR_HERO_CAMERA_POSE: CameraPose = {
+  position: [18.0, 24.5, 65.0],
+  target: [6.0, 19.5, 1.5],
+};
+
+// Poses dedicadas ao cenário MT (Bairro Metropolitano Menos Denso + CR + Avenida + Torre Remota)
+export const MT_MENU_CAMERA_POSE: CameraPose = {
+  position: [21.5, 27.5, 70.0],
+  target: [4.0, 20.2, 0.5],
+};
+
+export const MT_HERO_CAMERA_POSE: CameraPose = {
+  position: [17.5, 25.0, 65.5],
+  target: [3.6, 19.6, 1.0],
+};
+
+// Poses dedicadas ao cenário AT (Centro Metropolitano Denso + 2 Torres Remotas + Container + CR 2F)
+export const AT_MENU_CAMERA_POSE: CameraPose = {
+  position: [23.0, 29.0, 72.5],
+  target: [4.2, 21.0, -0.5],
+};
+
+export const AT_HERO_CAMERA_POSE: CameraPose = {
+  position: [19.0, 26.2, 67.5],
+  target: [3.8, 20.4, 0.4],
+};
+
+export function offsetCameraPose(pose: CameraPose, tier: SiteTier): CameraPose {
+  const [ox, oy, oz] = TIER_WORLD_OFFSETS[tier];
+  return {
+    ...pose,
+    position: [pose.position[0] + ox, pose.position[1] + oy, pose.position[2] + oz],
+    target: [pose.target[0] + ox, pose.target[1] + oy, pose.target[2] + oz],
+  };
+}
+
+export function getMenuCameraPose(
+  tier: SiteTier = getCurrentSiteTier(),
+  envPreset: EnvironmentPreset = getCurrentEnvironment()
+): CameraPose {
+  const base =
+    tier === 'MT'
+      ? MT_MENU_CAMERA_POSE
+      : tier === 'AT'
+        ? AT_MENU_CAMERA_POSE
+        : envPreset === 'rodovia-cr'
+          ? CR_MENU_CAMERA_POSE
+          : envPreset === 'rodovia-rural'
+            ? HIGHWAY_MENU_CAMERA_POSE
+            : OPEN_FIELD_MENU_CAMERA_POSE;
+  return offsetCameraPose(base, tier);
+}
+
+export function getHeroCameraPose(
+  tier: SiteTier = getCurrentSiteTier(),
+  envPreset: EnvironmentPreset = getCurrentEnvironment()
+): CameraPose {
+  const base =
+    tier === 'MT'
+      ? MT_HERO_CAMERA_POSE
+      : tier === 'AT'
+        ? AT_HERO_CAMERA_POSE
+        : envPreset === 'rodovia-cr'
+          ? CR_HERO_CAMERA_POSE
+          : envPreset === 'rodovia-rural'
+            ? HIGHWAY_HERO_CAMERA_POSE
+            : OPEN_FIELD_HERO_CAMERA_POSE;
+  return offsetCameraPose(base, tier);
+}
+
+export const MENU_CAMERA_POSE: CameraPose = getMenuCameraPose('BT', ACTIVE_ENVIRONMENT);
+
+export const MENU_CAMERA_FOV = 52;
+export const HERO_CAMERA_FOV = 44;
+
+export const HERO_CAMERA_POSE: CameraPose = getHeroCameraPose('BT', ACTIVE_ENVIRONMENT);
 
 export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
   {
@@ -245,7 +346,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     index: 3,
     shortName: 'Gabinete Outdoor',
     name: 'GABINETE OUTDOOR',
-    subtitle: 'GABINETE OUTDOOR COMPACTO — PADRÃO BT',
+    subtitle: 'GABINETE OUTDOOR — PADRÃO BT',
     description:
       'Acomoda os principais equipamentos eletrônicos responsáveis pelo processamento, controle e distribuição dos sinais. Com a porta aberta, clique no Rack Interno (02) para inspecioná-lo.',
     detailedOverview:
@@ -416,10 +517,120 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
   },
 ] as const;
 
-export function getEquipmentById(id: EquipmentId): EquipmentSpec {
+export function getEquipmentById(
+  id: EquipmentId,
+  tier: SiteTier = getCurrentSiteTier()
+): EquipmentSpec {
   const found = SBS_EQUIPMENT.find((item) => item.id === id);
   if (!found) {
     throw new Error(`Equipamento SBS desconhecido: ${id}`);
   }
-  return found;
+
+  if (tier === 'BT') {
+    return {
+      ...found,
+      camera: offsetCameraPose(found.camera, 'BT'),
+    };
+  }
+
+  // Adapta poses de câmera, subtítulos e abertura do container para variantes urbanas MT e AT
+  if (id === '02') {
+    return {
+      ...found,
+      subtitle: 'EQUIPAMENTOS DE SUPORTE — INTERIOR DO ABRIGO CLIMATIZADO',
+      camera: offsetCameraPose(
+        {
+          position: [-7.7, 1.98, 3.05],
+          target: [-8.37, 1.72, -0.34],
+          desktopScreenShift: 0.17,
+          mobileScreenShift: 0.14,
+        },
+        tier
+      ),
+    };
+  }
+
+  if (id === '03') {
+    return {
+      ...found,
+      shortName: tier === 'AT' ? 'Rádio / ERB AT' : 'Rádio / ERB MT',
+      name: tier === 'AT' ? 'RÁDIO / ERB AT' : 'RÁDIO / ERB MT',
+      subtitle: 'ESTAÇÃO RÁDIO BASE TELTRONIC — INTERIOR DO ABRIGO',
+      opensShelter: true,
+      camera: offsetCameraPose(
+        {
+          position: [-5.35, 1.9, 3.05],
+          target: [-5.97, 1.62, -0.3],
+          desktopScreenShift: 0.17,
+          mobileScreenShift: 0.14,
+        },
+        tier
+      ),
+    };
+  }
+
+  if (id === '04') {
+    const isAT = tier === 'AT';
+    return {
+      ...found,
+      shortName: isAT ? 'Container Climatizado' : 'Abrigo Técnico MT',
+      name: isAT ? 'CONTAINER CLIMATIZADO AT' : 'ABRIGO TÉCNICO MT',
+      subtitle: isAT ? 'SHELTER REDUNDANTE — ALTO TRÁFEGO' : 'ABRIGO TÉCNICO — MÉDIO TRÁFEGO',
+      description: isAT
+        ? 'Container metálico corrugado climatizado com 2 unidades externas de ar-condicionado redundantes. Com a parede frontal recolhida, clique no Rack (02) ou no Rádio Teltronic (03) no interior.'
+        : 'Abrigo técnico metálico intermediário com climatização dedicada e esteiramento reforçado. Com o corte frontal aberto, clique no Rack (02) ou no Rádio Teltronic (03) lá dentro.',
+      camera: offsetCameraPose(
+        {
+          position: [-6.1, 2.55, 7.9],
+          target: [-7.25, 1.85, 0.0],
+          desktopScreenShift: 0.16,
+          mobileScreenShift: 0.15,
+        },
+        tier
+      ),
+    };
+  }
+
+  if (id === '05') {
+    if (tier === 'MT') {
+      return {
+        ...found,
+        camera: offsetCameraPose(
+          {
+            position: [6.4, 29.4, 5.2],
+            target: [2.25, 28.65, 0.28],
+            desktopScreenShift: 0.16,
+            mobileScreenShift: 0.15,
+          },
+          tier
+        ),
+      };
+    }
+    return {
+      ...found,
+      subtitle: 'DUPLO ENLACE MICRO-ONDAS — REDE URBANA REDUNDANTE',
+      camera: offsetCameraPose(
+        {
+          position: [7.6, 30.2, 7.2],
+          target: [0.0, 29.0, 0.28],
+          desktopScreenShift: 0.16,
+          mobileScreenShift: 0.15,
+        },
+        tier
+      ),
+    };
+  }
+
+  if (id === '01' && tier === 'AT') {
+    return {
+      ...found,
+      subtitle: 'OMNI 360° + ANTENA SETORIAL — ALTO TRÁFEGO',
+      camera: offsetCameraPose(found.camera, tier),
+    };
+  }
+
+  return {
+    ...found,
+    camera: offsetCameraPose(found.camera, tier),
+  };
 }

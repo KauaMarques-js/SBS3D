@@ -86,7 +86,9 @@ function createSkyDomeMesh(
           sky = mix(uHorizonColor, uMidColor, tMid);
           sky = mix(sky, uZenithColor, tTop);
         } else {
-          sky = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.22, h));
+          // Mantém o horizonte luminoso abaixo da linha 0 para evitar faixa escura atrás das colinas
+          vec3 softGround = mix(uHorizonColor, uGroundColor, 0.28);
+          sky = mix(uHorizonColor, softGround, smoothstep(-0.02, -0.36, h));
         }
 
         // Halo solar sutil na direção da luz direcional
@@ -123,7 +125,14 @@ export class SceneManager {
   private readonly callbacks: FrameCallback[] = [];
   private readonly clock = new THREE.Clock();
   private readonly skyDome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  private sunLight!: THREE.DirectionalLight;
   private rafId = 0;
+  private started = false;
+  private paused = false;
+  private isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
+  private isContainerVisible = true;
+  private accumulatedElapsed = 0;
+  private intersectionObserver: IntersectionObserver | null = null;
   private firstFrameRendered = false;
   private onFirstFrame?: () => void;
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
@@ -134,13 +143,13 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = HORIZON_COLOR.clone();
-    // Neblina atmosférica suave exatamente na cor do horizonte ensolarado (#dfeef8)
-    this.scene.fog = new THREE.FogExp2(HORIZON_COLOR.getHex(), 0.0028);
+    // Neblina atmosférica suave: 100% nítido até 95m e funde bordas/transições no horizonte luminoso até 240m
+    this.scene.fog = new THREE.Fog(HORIZON_COLOR.getHex(), 95, 240);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
-    // Far plane amplo (950) + domo centrado na câmera: elimina 100% qualquer recorte no céu
-    this.camera = new THREE.PerspectiveCamera(45, w / h, 0.18, 950);
+    // Far plane amplo (1800) + domo (1350) centrado na câmera: permite enxergar todo o triângulo BT/MT/AT
+    this.camera = new THREE.PerspectiveCamera(45, w / h, 0.18, 1800);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -164,13 +173,27 @@ export class SceneManager {
     const theta = THREE.MathUtils.degToRad(azimuthDeg);
     this.sunDirection.setFromSphericalCoords(1, phi, theta).normalize();
 
-    this.skyDome = createSkyDomeMesh(this.sunDirection, 680, true);
+    this.skyDome = createSkyDomeMesh(this.sunDirection, 1350, true);
     this.scene.add(this.skyDome);
 
     this.setupEnvironment();
     this.setupLighting();
 
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          this.isContainerVisible = entry.isIntersecting;
+          this.syncLoopState();
+        },
+        { threshold: 0.01 }
+      );
+      this.intersectionObserver.observe(this.container);
+    }
   }
 
   private setupEnvironment(): void {
@@ -191,21 +214,22 @@ export class SceneManager {
     const hemi = new THREE.HemisphereLight(0x9ec5e8, 0x6b704c, 0.85);
     this.scene.add(hemi);
 
-    // Sol direcional quente de final de tarde com sombras limpas da torre, abrigo e cerca
+    // Sol direcional quente de final de tarde com sombras limpas acompanhando o vértice em foco (BT / MT / AT)
     const sunLight = new THREE.DirectionalLight(0xffe9c7, 2.95);
-    sunLight.position.copy(this.sunDirection).multiplyScalar(76);
+    sunLight.position.copy(this.sunDirection).multiplyScalar(92);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
-    sunLight.shadow.camera.near = 12;
-    sunLight.shadow.camera.far = 155;
-    const frustum = 25;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 210;
+    const frustum = 52;
     sunLight.shadow.camera.left = -frustum;
     sunLight.shadow.camera.right = frustum;
-    sunLight.shadow.camera.top = frustum + 12;
+    sunLight.shadow.camera.top = frustum + 10;
     sunLight.shadow.camera.bottom = -frustum + 4;
-    sunLight.shadow.bias = -0.00025;
-    sunLight.shadow.normalBias = 0.018;
-    sunLight.target.position.set(-2.5, 7.5, 0);
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.025;
+    sunLight.target.position.set(8.0, 5.5, -2.0);
+    this.sunLight = sunLight;
     this.scene.add(sunLight);
     this.scene.add(sunLight.target);
 
@@ -215,32 +239,90 @@ export class SceneManager {
     this.scene.add(skyFill);
   }
 
+  public focusShadowOn(worldOffset: readonly [number, number, number]): void {
+    const tx = worldOffset[0] + 8.0;
+    const ty = worldOffset[1] + 5.5;
+    const tz = worldOffset[2] - 2.0;
+    this.sunLight.target.position.set(tx, ty, tz);
+    this.sunLight.position.set(
+      tx + this.sunDirection.x * 92,
+      ty + this.sunDirection.y * 92,
+      tz + this.sunDirection.z * 92
+    );
+    this.sunLight.target.updateMatrixWorld();
+  }
+
   public addFrameCallback(cb: FrameCallback): void {
     this.callbacks.push(cb);
   }
 
+  private readonly tick = (): void => {
+    if (this.paused) {
+      this.rafId = 0;
+      return;
+    }
+
+    this.rafId = requestAnimationFrame(this.tick);
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.accumulatedElapsed += dt;
+    const elapsed = this.accumulatedElapsed;
+
+    for (const cb of this.callbacks) {
+      cb(elapsed, dt);
+    }
+
+    // Mantém o domo de céu sempre centrado na câmera (impossível sofrer clipping do far plane)
+    this.skyDome.position.copy(this.camera.position);
+    this.skyDome.material.uniforms.uTime.value = elapsed;
+
+    this.renderer.render(this.scene, this.camera);
+
+    if (!this.firstFrameRendered) {
+      this.firstFrameRendered = true;
+      this.onFirstFrame?.();
+    }
+  };
+
+  private handleVisibilityChange = (): void => {
+    this.isDocHidden = document.hidden;
+    this.syncLoopState();
+  };
+
+  /**
+   * Pausa completamente o loop WebGL quando a aba está oculta (`document.hidden`)
+   * ou o container 3D sai da viewport (0% GPU em segundo plano).
+   */
+  private syncLoopState(): void {
+    const shouldPause = this.isDocHidden || !this.isContainerVisible;
+    if (shouldPause === this.paused) return;
+    this.paused = shouldPause;
+
+    if (this.paused) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+      this.clock.stop();
+    } else if (this.started && !this.rafId) {
+      this.clock.start();
+      this.clock.getDelta(); // descarta delta acumulado enquanto estava pausado
+      this.rafId = requestAnimationFrame(this.tick);
+    }
+  }
+
+  public isPaused(): boolean {
+    return this.paused;
+  }
+
   public start(): void {
-    const loop = () => {
-      this.rafId = requestAnimationFrame(loop);
-      const dt = Math.min(this.clock.getDelta(), 0.05);
-      const elapsed = this.clock.getElapsedTime();
-
-      for (const cb of this.callbacks) {
-        cb(elapsed, dt);
-      }
-
-      // Mantém o domo de céu sempre centrado na câmera (impossível sofrer clipping do far plane)
-      this.skyDome.position.copy(this.camera.position);
-      this.skyDome.material.uniforms.uTime.value = elapsed;
-
-      this.renderer.render(this.scene, this.camera);
-
-      if (!this.firstFrameRendered) {
-        this.firstFrameRendered = true;
-        this.onFirstFrame?.();
-      }
-    };
-    this.rafId = requestAnimationFrame(loop);
+    if (this.started) return;
+    this.started = true;
+    this.isDocHidden = document.hidden;
+    this.paused = this.isDocHidden || !this.isContainerVisible;
+    if (!this.paused) {
+      this.clock.start();
+      this.rafId = requestAnimationFrame(this.tick);
+    }
   }
 
   private handleResize = (): void => {
@@ -252,7 +334,15 @@ export class SceneManager {
   };
 
   public dispose(): void {
-    cancelAnimationFrame(this.rafId);
+    this.started = false;
+    this.paused = true;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    this.intersectionObserver?.disconnect();
+    this.intersectionObserver = null;
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     window.removeEventListener('resize', this.handleResize);
     this.skyDome.geometry.dispose();
     this.skyDome.material.dispose();

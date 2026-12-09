@@ -83,9 +83,9 @@ body {
 }
 
 /* =========================================================================
-   Botão Superior Discreto — Retornar ao Menu Inicial
+   Barra Superior Discreta — Retornar ao Menu + Seletor Compacto BT • MT • AT
    ========================================================================= */
-.top-menu-btn {
+.top-controls-bar {
   position: fixed;
   top: max(18px, env(safe-area-inset-top));
   left: max(18px, env(safe-area-inset-left));
@@ -93,6 +93,20 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.top-controls-bar.is-visible {
+  pointer-events: auto;
+}
+
+.top-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   height: 36px;
   padding: 0 12px 0 10px;
   border-radius: var(--radius-sm);
@@ -107,15 +121,7 @@ body {
   letter-spacing: 0.01em;
   cursor: pointer;
   box-shadow: var(--shadow-float);
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  will-change: transform, opacity;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.top-menu-btn.is-visible {
-  pointer-events: auto;
 }
 
 .top-menu-btn:hover,
@@ -140,19 +146,95 @@ body {
   line-height: 1;
 }
 
-.top-menu-divider {
-  width: 1px;
-  height: 12px;
-  background: var(--border-hairline);
+/* Seletor compacto BT • MT • AT ao lado do botão Menu */
+.top-tier-switcher {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: rgba(16, 18, 21, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-float);
 }
 
-.top-menu-tier {
+.top-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.top-tier-pill:hover {
+  color: var(--ink-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.top-tier-pill.is-active {
+  color: var(--ink-primary);
+  background: rgba(34, 38, 45, 0.95);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.top-tier-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0.48;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.top-tier-pill.is-active .top-tier-dot {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.top-tier-pill[data-tier="BT"] .top-tier-dot {
+  background: var(--tier-bt);
+}
+
+.top-tier-pill[data-tier="MT"] .top-tier-dot {
+  background: var(--tier-mt);
+}
+
+.top-tier-pill[data-tier="AT"] .top-tier-dot {
+  background: var(--tier-at);
+}
+
+/* Badge discreto (somente leitura) da Força de Segurança fixa do tier (SISPEN / CBMT / CR) */
+.top-force-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: rgba(16, 18, 21, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: var(--ink-secondary);
-  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-float);
+  white-space: nowrap;
+  user-select: none;
 }
 
 /* =========================================================================
@@ -277,16 +359,32 @@ body {
 }
 
 /* Identidade cromática exclusiva por porte da estação: BT Vermelho | MT Amarelo | AT Verde */
+.tier-card:hover {
+  background: rgba(22, 26, 31, 0.94);
+}
+
 .tier-card[data-tier="BT"] {
-  box-shadow: inset 0 2px 0 var(--tier-bt);
+  box-shadow: inset 0 2px 0 rgba(220, 74, 56, 0.45);
+}
+
+.tier-card[data-tier="BT"].is-selected {
+  box-shadow: inset 0 2.5px 0 var(--tier-bt);
 }
 
 .tier-card[data-tier="MT"] {
-  box-shadow: inset 0 2px 0 rgba(217, 165, 32, 0.62);
+  box-shadow: inset 0 2px 0 rgba(217, 165, 32, 0.45);
+}
+
+.tier-card[data-tier="MT"].is-selected {
+  box-shadow: inset 0 2.5px 0 var(--tier-mt);
 }
 
 .tier-card[data-tier="AT"] {
-  box-shadow: inset 0 2px 0 rgba(47, 168, 94, 0.62);
+  box-shadow: inset 0 2px 0 rgba(47, 168, 94, 0.45);
+}
+
+.tier-card[data-tier="AT"].is-selected {
+  box-shadow: inset 0 2.5px 0 var(--tier-at);
 }
 
 .tier-card-top {
@@ -308,9 +406,16 @@ body {
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .tier-card[data-tier="BT"] .tier-code {
+  background: rgba(220, 74, 56, 0.18);
+  border-color: rgba(220, 74, 56, 0.55);
+  color: #f48c7e;
+}
+
+.tier-card[data-tier="BT"].is-selected .tier-code {
   background: var(--tier-bt);
   border-color: var(--tier-bt);
   color: #ffffff;
@@ -322,10 +427,22 @@ body {
   color: #f4ce5c;
 }
 
+.tier-card[data-tier="MT"].is-selected .tier-code {
+  background: var(--tier-mt);
+  border-color: var(--tier-mt);
+  color: #111315;
+}
+
 .tier-card[data-tier="AT"] .tier-code {
   background: rgba(47, 168, 94, 0.18);
   border-color: rgba(47, 168, 94, 0.55);
   color: #6ee098;
+}
+
+.tier-card[data-tier="AT"].is-selected .tier-code {
+  background: var(--tier-at);
+  border-color: var(--tier-at);
+  color: #ffffff;
 }
 
 .tier-status {
@@ -702,12 +819,16 @@ body {
 
 .modal-subtitle {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-muted);
   line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .modal-title {
@@ -1197,6 +1318,7 @@ body {
 }
 
 .top-menu-btn:focus-visible,
+.top-tier-pill:focus-visible,
 .start-cta-btn:focus-visible,
 .modal-close-btn:focus-visible,
 .modal-learn-more-btn:focus-visible,
@@ -1252,11 +1374,25 @@ body {
 
 /* Mobile / Touch Bottom Sheet compacto (nunca obstrui o equipamento acima) */
 @media (max-width: 767px) {
-  .top-menu-btn {
+  .top-controls-bar {
     top: max(12px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .top-menu-btn {
     height: 34px;
     padding: 0 10px 0 9px;
+  }
+
+  .top-tier-switcher {
+    height: 34px;
+  }
+
+  .top-tier-pill {
+    height: 26px;
+    padding: 0 7px;
+    font-size: 10.5px;
   }
 
   .equipment-modal {

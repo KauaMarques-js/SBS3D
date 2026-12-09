@@ -1,14 +1,21 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { EquipmentId } from '../data/sbsEquipment';
-import { getActiveSiteConfig } from '../presets/siteConfig';
+import { SiteTier, getActiveSiteConfig } from '../presets/siteConfig';
 
 export interface InteractionCallbacks {
-  onSelect: (id: EquipmentId) => void;
+  onSelect: (id: EquipmentId, tier: SiteTier) => void;
   onDismiss: () => void;
-  isShelterOpen: () => boolean;
-  onHoverChange?: (id: EquipmentId | null, clientX: number, clientY: number) => void;
+  isShelterOpen: (tier: SiteTier) => boolean;
+  onHoverChange?: (
+    id: EquipmentId | null,
+    tier: SiteTier | null,
+    clientX: number,
+    clientY: number
+  ) => void;
 }
+
+type EquipmentKey = `${SiteTier}:${EquipmentId}`;
 
 interface HighlightableEntry {
   material: THREE.MeshStandardMaterial;
@@ -21,13 +28,15 @@ const HOVER_TINT = new THREE.Color(0x2a6ca6);
 const SELECT_TINT = new THREE.Color(0x3684c4);
 const DISCOVERY_TINT = new THREE.Color(0x3a88c8);
 
+function makeKey(tier: SiteTier, id: EquipmentId): EquipmentKey {
+  return `${tier}:${id}`;
+}
+
 /**
- * Gerenciador de Interação Espacial (Raycasting Desktop + Touch IHC):
+ * Gerenciador de Interação Espacial Multi-Estação (BT / MT / AT simultâneos no mesmo chunk):
+ * - Indexa os 6 equipamentos (01–06) das 3 estações respeitando suas posições mundiais no triângulo
  * - Diferencia clique/toque de arraste/órbita/pinch por limiar de movimento
- * - Affordance silenciosa no hover: cursor pointer + realce emissivo sutil e elegante (zero neon)
- * - Feedback tátil visual (tap ripple) no ponto do toque/clique
- * - Prioridade inteligente para equipamentos internos (02 e 03) quando o abrigo (04) está aberto
- * - Saída sem fricção por clique fora (céu/terreno) ou tecla ESC
+ * - Prioridade inteligente para equipamentos internos (02 e 03) quando o abrigo daquela estação está aberto
  */
 export class InteractionManager {
   private readonly camera: THREE.PerspectiveCamera;
@@ -37,10 +46,10 @@ export class InteractionManager {
   private readonly pointer = new THREE.Vector2();
 
   private readonly clickableMeshes: THREE.Object3D[] = [];
-  private readonly highlightGroups = new Map<EquipmentId, HighlightableEntry[]>();
+  private readonly highlightGroups = new Map<EquipmentKey, HighlightableEntry[]>();
 
-  private hoveredId: EquipmentId | null = null;
-  private selectedId: EquipmentId | null = null;
+  private hoveredKey: EquipmentKey | null = null;
+  private selectedKey: EquipmentKey | null = null;
   private enabled = false;
 
   private readonly activePointers = new Map<number, { x: number; y: number }>();
@@ -55,7 +64,7 @@ export class InteractionManager {
   constructor(
     camera: THREE.PerspectiveCamera,
     domElement: HTMLElement,
-    equipmentGroups: Map<EquipmentId, THREE.Group>,
+    stationsByTier: Map<SiteTier, Map<EquipmentId, THREE.Group>>,
     callbacks: InteractionCallbacks
   ) {
     this.camera = camera;
@@ -64,7 +73,9 @@ export class InteractionManager {
     this.rippleEl = document.getElementById('tap-ripple');
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    this.indexEquipmentGroups(equipmentGroups);
+    stationsByTier.forEach((equipmentGroups, tier) => {
+      this.indexStationGroups(tier, equipmentGroups);
+    });
 
     this.domElement.style.cursor = 'default';
     this.domElement.addEventListener('pointerdown', this.onPointerDown);
@@ -75,11 +86,10 @@ export class InteractionManager {
     window.addEventListener('keydown', this.onKeyDown);
   }
 
-  /**
-   * Clona materiais compartilhados uma única vez por equipamento para permitir realce
-   * individual suave sem afetar outras peças que compartilham o mesmo material na pbrLibrary.
-   */
-  private indexEquipmentGroups(equipmentGroups: Map<EquipmentId, THREE.Group>): void {
+  private indexStationGroups(
+    tier: SiteTier,
+    equipmentGroups: Map<EquipmentId, THREE.Group>
+  ): void {
     equipmentGroups.forEach((group, id) => {
       const clonedCache = new Map<THREE.Material, THREE.Material>();
       const entries: HighlightableEntry[] = [];
@@ -88,13 +98,13 @@ export class InteractionManager {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh) return;
 
+        mesh.userData.siteTier = tier;
         this.clickableMeshes.push(mesh);
         if (mesh.userData.isHitProxy) return;
 
         const registerMaterial = (mat: THREE.Material): THREE.Material => {
           if (clonedCache.has(mat)) return clonedCache.get(mat)!;
           if (mat instanceof THREE.MeshStandardMaterial) {
-            // Materiais já exclusivos e animados externamente (ex: cutaway do abrigo ou LEDs)
             if (mesh.userData.preserveMaterialInstance || mat.emissiveIntensity >= 1.0) {
               clonedCache.set(mat, mat);
               entries.push({
@@ -125,11 +135,14 @@ export class InteractionManager {
         }
       });
 
-      this.highlightGroups.set(id, entries);
+      this.highlightGroups.set(makeKey(tier, id), entries);
     });
   }
 
-  private raycastEquipment(clientX: number, clientY: number): EquipmentId | null {
+  private raycastEquipment(
+    clientX: number,
+    clientY: number
+  ): { tier: SiteTier; id: EquipmentId } | null {
     const rect = this.domElement.getBoundingClientRect();
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -137,60 +150,65 @@ export class InteractionManager {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
 
-    const shelterOpen = this.callbacks.isShelterOpen();
-    const externalTeltronic = getActiveSiteConfig().externalTeltronic;
-    const isInternalId = (eqId: EquipmentId | undefined): boolean =>
-      eqId === '02' || (!externalTeltronic && eqId === '03');
-
-    // Filtrar malhas com ignoreRaycast (ex: parede frontal oculta no cutaway)
     const validHits = hits.filter((h) => !h.object.userData.ignoreRaycast);
     if (validHits.length === 0) return null;
 
-    // 1. Prioridade máxima: equipamentos internos (02 no BT; 02 e 03 no MT) quando o gabinete está aberto
+    const hitTier = validHits[0].object.userData.siteTier as SiteTier | undefined;
+    if (!hitTier) return null;
+
+    // Filtra impactos pertencentes à estação mais próxima atingida pelo raio
+    const tierHits = validHits.filter((h) => h.object.userData.siteTier === hitTier);
+    const shelterOpen = this.callbacks.isShelterOpen(hitTier);
+    const externalTeltronic = getActiveSiteConfig(hitTier).externalTeltronic;
+    const isInternalId = (eqId: EquipmentId | undefined): boolean =>
+      eqId === '02' || (!externalTeltronic && eqId === '03');
+
     if (shelterOpen) {
-      const internalHit = validHits.find((h) =>
+      const internalHit = tierHits.find((h) =>
         isInternalId(h.object.userData.equipmentId as EquipmentId | undefined)
       );
       if (internalHit) {
-        return internalHit.object.userData.equipmentId as EquipmentId;
+        return {
+          tier: hitTier,
+          id: internalHit.object.userData.equipmentId as EquipmentId,
+        };
       }
     }
 
-    // 2. Prioridade para antenas/equipamentos específicos montados na torre (01 Omni e 05 Enlace):
-    // evita que cantoneiras, escada ou corrimão da torre (06) "roubem" o hover/clique da antena
-    const mountedAntennaHit = validHits.find((h) => {
+    const mountedAntennaHit = tierHits.find((h) => {
       const eqId = h.object.userData.equipmentId as EquipmentId | undefined;
       return eqId === '01' || eqId === '05';
     });
     if (mountedAntennaHit) {
-      const firstId = validHits[0].object.userData.equipmentId as EquipmentId | undefined;
+      const firstId = tierHits[0].object.userData.equipmentId as EquipmentId | undefined;
       if (!firstId || firstId === '06' || firstId === '01' || firstId === '05') {
-        return mountedAntennaHit.object.userData.equipmentId as EquipmentId;
+        return {
+          tier: hitTier,
+          id: mountedAntennaHit.object.userData.equipmentId as EquipmentId,
+        };
       }
     }
 
-    // 3. Demais equipamentos (03 Teltronic externo no BT, 04 Gabinete ou 06 Torre)
-    for (const hit of validHits) {
+    for (const hit of tierHits) {
       const eqId = hit.object.userData.equipmentId as EquipmentId | undefined;
       if (!eqId) continue;
       if (!shelterOpen && isInternalId(eqId)) {
-        return '04';
+        return { tier: hitTier, id: '04' };
       }
-      return eqId;
+      return { tier: hitTier, id: eqId };
     }
 
     return null;
   }
 
-  private applyGroupHighlight(id: EquipmentId, mode: 'none' | 'hover' | 'selected'): void {
-    const entries = this.highlightGroups.get(id);
+  private applyGroupHighlight(key: EquipmentKey, mode: 'none' | 'hover' | 'selected'): void {
+    const entries = this.highlightGroups.get(key);
     if (!entries) return;
 
     const targetColor = mode === 'selected' ? SELECT_TINT : HOVER_TINT;
     const boost = mode === 'selected' ? 0.22 : mode === 'hover' ? 0.16 : 0;
 
     for (const entry of entries) {
-      // Preserva LEDs/faróis que já possuem emissivo forte próprio
       if (entry.baseIntensity >= 1.0) continue;
 
       gsap.killTweensOf(entry.material.emissive);
@@ -227,13 +245,13 @@ export class InteractionManager {
   }
 
   private refreshHighlights(): void {
-    this.highlightGroups.forEach((_, id) => {
-      if (id === this.selectedId) {
-        this.applyGroupHighlight(id, 'selected');
-      } else if (id === this.hoveredId) {
-        this.applyGroupHighlight(id, 'hover');
+    this.highlightGroups.forEach((_, key) => {
+      if (key === this.selectedKey) {
+        this.applyGroupHighlight(key, 'selected');
+      } else if (key === this.hoveredKey) {
+        this.applyGroupHighlight(key, 'hover');
       } else {
-        this.applyGroupHighlight(id, 'none');
+        this.applyGroupHighlight(key, 'none');
       }
     });
   }
@@ -241,27 +259,23 @@ export class InteractionManager {
   public setEnabled(nextEnabled: boolean): void {
     this.enabled = nextEnabled;
     if (!nextEnabled) {
-      this.hoveredId = null;
+      this.hoveredKey = null;
       this.activePointers.clear();
       this.downPos = null;
-      this.callbacks.onHoverChange?.(null, 0, 0);
+      this.callbacks.onHoverChange?.(null, null, 0, 0);
       this.domElement.style.cursor = 'default';
     } else {
       this.domElement.style.cursor = 'grab';
     }
   }
 
-  public setSelected(id: EquipmentId | null): void {
+  public setSelected(id: EquipmentId | null, tier?: SiteTier): void {
     this.cancelDiscoveryWave();
-    this.selectedId = id;
+    this.selectedKey = id && tier ? makeKey(tier, id) : null;
     this.refreshHighlights();
   }
 
-  /**
-   * Executa uma única onda suave de realce emissivo (~0.8s por peça) para sinalizar
-   * interatividade no 3D sem textos nem pins (ideal para mobile e primeira carga).
-   */
-  public playDiscoveryWave(ids: EquipmentId[], delaySeconds = 0.65): void {
+  public playDiscoveryWave(ids: EquipmentId[], tier: SiteTier, delaySeconds = 0.65): void {
     if (this.reduceMotion || ids.length === 0) return;
 
     this.cancelDiscoveryWave();
@@ -276,7 +290,7 @@ export class InteractionManager {
     });
 
     ids.forEach((id, index) => {
-      const entries = this.highlightGroups.get(id);
+      const entries = this.highlightGroups.get(makeKey(tier, id));
       if (!entries) return;
 
       const offset = index * 0.14;
@@ -370,7 +384,7 @@ export class InteractionManager {
 
     if (e.pointerType === 'mouse') {
       this.domElement.style.cursor = 'grabbing';
-      this.callbacks.onHoverChange?.(null, e.clientX, e.clientY);
+      this.callbacks.onHoverChange?.(null, null, e.clientX, e.clientY);
     }
   };
 
@@ -380,17 +394,17 @@ export class InteractionManager {
       this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
 
-    // Hover visual apenas para ponteiro fino (mouse/caneta) fora de arraste
     if (e.pointerType !== 'mouse' || this.activePointers.size > 0) return;
 
-    const hitId = this.raycastEquipment(e.clientX, e.clientY);
-    if (hitId !== this.hoveredId) {
-      if (hitId) this.cancelDiscoveryWave();
-      this.hoveredId = hitId;
-      this.domElement.style.cursor = hitId ? 'pointer' : 'grab';
+    const hit = this.raycastEquipment(e.clientX, e.clientY);
+    const hitKey = hit ? makeKey(hit.tier, hit.id) : null;
+    if (hitKey !== this.hoveredKey) {
+      if (hitKey) this.cancelDiscoveryWave();
+      this.hoveredKey = hitKey;
+      this.domElement.style.cursor = hitKey ? 'pointer' : 'grab';
       this.refreshHighlights();
     }
-    this.callbacks.onHoverChange?.(hitId, e.clientX, e.clientY);
+    this.callbacks.onHoverChange?.(hit?.id ?? null, hit?.tier ?? null, e.clientX, e.clientY);
   };
 
   private onPointerUp = (e: PointerEvent): void => {
@@ -410,23 +424,26 @@ export class InteractionManager {
     const elapsed = performance.now() - start.time;
     const moveThreshold = start.pointerType === 'touch' ? 10 : 6;
 
-    // Restaurar cursor no desktop
     if (e.pointerType === 'mouse') {
       const hoverAfter = this.raycastEquipment(e.clientX, e.clientY);
-      this.hoveredId = hoverAfter;
-      this.domElement.style.cursor = hoverAfter ? 'pointer' : 'grab';
+      this.hoveredKey = hoverAfter ? makeKey(hoverAfter.tier, hoverAfter.id) : null;
+      this.domElement.style.cursor = this.hoveredKey ? 'pointer' : 'grab';
       this.refreshHighlights();
     }
 
-    // Só considera clique/toque intencional se não foi arraste de câmera
     if (dist > moveThreshold || elapsed > 520) return;
 
-    const clickedId = this.raycastEquipment(e.clientX, e.clientY);
-    if (clickedId) {
-      this.callbacks.onHoverChange?.(null, e.clientX, e.clientY);
+    const clicked = this.raycastEquipment(e.clientX, e.clientY);
+    if (clicked) {
+      this.callbacks.onHoverChange?.(null, null, e.clientX, e.clientY);
       this.triggerTapRipple(e.clientX, e.clientY);
-      this.callbacks.onSelect(clickedId);
-    } else if (this.selectedId !== null || this.callbacks.isShelterOpen()) {
+      this.callbacks.onSelect(clicked.id, clicked.tier);
+    } else if (
+      this.selectedKey !== null ||
+      this.callbacks.isShelterOpen('BT') ||
+      this.callbacks.isShelterOpen('MT') ||
+      this.callbacks.isShelterOpen('AT')
+    ) {
       this.callbacks.onDismiss();
     }
   };
@@ -441,17 +458,23 @@ export class InteractionManager {
 
   private onPointerLeave = (): void => {
     if (!this.enabled) return;
-    if (this.hoveredId !== null) {
-      this.hoveredId = null;
+    if (this.hoveredKey !== null) {
+      this.hoveredKey = null;
       this.refreshHighlights();
     }
-    this.callbacks.onHoverChange?.(null, 0, 0);
+    this.callbacks.onHoverChange?.(null, null, 0, 0);
     this.domElement.style.cursor = 'grab';
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (!this.enabled) return;
-    if (e.key === 'Escape' && (this.selectedId !== null || this.callbacks.isShelterOpen())) {
+    if (
+      e.key === 'Escape' &&
+      (this.selectedKey !== null ||
+        this.callbacks.isShelterOpen('BT') ||
+        this.callbacks.isShelterOpen('MT') ||
+        this.callbacks.isShelterOpen('AT'))
+    ) {
       this.callbacks.onDismiss();
     }
   };

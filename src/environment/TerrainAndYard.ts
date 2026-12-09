@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
-import { ACTIVE_SITE_TIER, SiteTier, getActiveSiteConfig } from '../presets/siteConfig';
+import {
+  ACTIVE_ENVIRONMENT,
+  ACTIVE_SITE_TIER,
+  EnvironmentPreset,
+  SiteTier,
+  getActiveSiteConfig,
+  hasComandoRegional,
+  hasRuralHighway,
+} from '../presets/siteConfig';
+import { distanceToComandoRegional } from './ComandoRegional';
+import { getHighwayCenterZ, getHighwayExclusionInfo } from './RuralHighway';
 
 export const COMPOUND_BOUNDS = getActiveSiteConfig().compoundBounds;
 
@@ -14,6 +24,36 @@ export const REMOTE_TOWER_POS = new THREE.Vector3(145, 0, 14);
  */
 export function getTerrainHeight(x: number, z: number): number {
   const dist = Math.hypot(x + 1.5, z);
+
+  if (hasRuralHighway(ACTIVE_ENVIRONMENT)) {
+    // Terraplenagem realista para rodovia rural (+ platô nivelado do COMANDO REGIONAL quando ativo):
+    // - Planície nivelada ao redor da estação (r <= 42m), da faixa de domínio da rodovia (±14m) e do terreno do CR
+    // - Colinas suaves e baixas apenas ao fundo/horizonte, preservando a elevação suave da torre remota
+    const stationFlat = THREE.MathUtils.smoothstep(dist, 42.0, 96.0);
+    const dHighway = Math.abs(z - getHighwayCenterZ(x));
+    const corridorFlat = THREE.MathUtils.smoothstep(dHighway, 14.0, 40.0);
+    const crFlat = hasComandoRegional(ACTIVE_ENVIRONMENT)
+      ? THREE.MathUtils.smoothstep(distanceToComandoRegional(x, z), 12.0, 36.0)
+      : 1.0;
+    const plainMask = stationFlat * corridorFlat * crFlat;
+
+    const macroHills =
+      Math.sin(x * 0.017 + 0.4) * Math.cos(z * 0.015 - 0.3) * 4.4 +
+      Math.cos((x - z) * 0.012) * 2.4;
+    const mesoUndulation =
+      Math.sin(x * 0.042 + 1.1) * Math.sin(z * 0.038 + 0.7) * 0.85 +
+      Math.sin(x * 0.082) * Math.cos(z * 0.078) * 0.25;
+
+    const horizonRing = THREE.MathUtils.smoothstep(dist, 92, 185) * 7.2 * corridorFlat * crFlat;
+    const ridgeMod = 0.58 + 0.42 * Math.sin(Math.atan2(z, x) * 5.0 + 0.9);
+
+    const remoteDist = Math.hypot(x - REMOTE_TOWER_POS.x, z - REMOTE_TOWER_POS.z);
+    const remoteHill = Math.pow(Math.max(0, 1 - remoteDist / 58), 1.8) * 10.5 * corridorFlat;
+
+    return (macroHills + mesoUndulation) * plainMask + horizonRing * ridgeMod + remoteHill;
+  }
+
+  // Relevo original preservado integralmente para o preset 'campo-aberto'
   const flatFactor = THREE.MathUtils.smoothstep(dist, 12.5, 34.0);
 
   const macroHills =
@@ -44,20 +84,23 @@ export function getDirtRoadCenterX(z: number): number {
 
 export interface EnvironmentBuildResult {
   group: THREE.Group;
-  remoteBeacon: THREE.Mesh;
+  remoteBeacon: THREE.Mesh | null;
   remoteDishTarget: THREE.Vector3;
 }
 
 export function buildTerrainAndYard(
   pbr: PBRLibrary,
-  tier: SiteTier = ACTIVE_SITE_TIER
+  tier: SiteTier = ACTIVE_SITE_TIER,
+  envPreset: EnvironmentPreset = ACTIVE_ENVIRONMENT,
+  includeRemoteTower = true
 ): EnvironmentBuildResult {
   const cfg = getActiveSiteConfig(tier);
   const bounds = cfg.compoundBounds;
   const isBT = tier === 'BT';
+  const isHighway = hasRuralHighway(envPreset);
 
   const root = new THREE.Group();
-  root.name = `EnvironmentTerrainAndYard_${tier}`;
+  root.name = `EnvironmentTerrainAndYard_${tier}_${envPreset}`;
 
   // ===========================================================================
   // 1. TERRENO RURAL COM MICRODETALHE NÍTIDO + ESTRADA DE TERRA BEM DEFINIDA
@@ -73,6 +116,7 @@ export function buildTerrainAndYard(
   const colPasture = new THREE.Color(0x5f763a);
   const colCerrado = new THREE.Color(0x8e864c);
   const colDryPatch = new THREE.Color(0xaa955a);
+  const colRedEarth = new THREE.Color(0x8e5d40);
   const colDirtEdge = new THREE.Color(0x846c4d);
   const colDirtTrack = new THREE.Color(0x9b7450);
   const colWheelRut = new THREE.Color(0x735238);
@@ -85,13 +129,13 @@ export function buildTerrainAndYard(
     const z = pos.getZ(i);
     let y = getTerrainHeight(x, z);
 
-    // Estrada rural com duas marcas nítidas de rodado + bordas orgânicas irregulares
+    // Estrada rural original (preservada no preset 'campo-aberto')
     const roadX = getDirtRoadCenterX(z);
     const edgeJitter =
       Math.sin(z * 0.42 + x * 0.25) * 0.34 + Math.cos(z * 1.08 - x * 0.35) * 0.16;
     const dxRoad = Math.abs(x - roadX);
     const effDx = Math.max(0, dxRoad + edgeJitter * 0.45);
-    const onRoadZ = z > bounds.zMax - 0.6;
+    const onRoadZ = !isHighway && z > bounds.zMax - 0.6;
 
     if (onRoadZ && dxRoad < 3.4) {
       const rut = Math.exp(-Math.pow((dxRoad - 0.92) / 0.34, 2));
@@ -105,6 +149,19 @@ export function buildTerrainAndYard(
     const dryMask = THREE.MathUtils.smoothstep(nMacro * 0.65 + nMeso * 0.35, 0.45, 0.82);
     tmp.copy(colPasture).lerp(colCerrado, nMacro * 0.56 + nMeso * 0.2);
     tmp.lerp(colDryPatch, dryMask * 0.42);
+    if (isHighway) {
+      // Sutil harmonia de cerrado/terra avermelhada nas manchas secas e sob o corredor da rodovia
+      tmp.lerp(colRedEarth, dryMask * 0.14);
+      const hw = getHighwayExclusionInfo(x, z);
+      if (hw.distToHighway < 9.5) {
+        const hwBlend = 1 - THREE.MathUtils.smoothstep(hw.distToHighway, 4.8, 9.5);
+        tmp.lerp(colRedEarth, hwBlend * 0.72);
+      }
+      if (hw.distToAccess < 4.6) {
+        const acBlend = 1 - THREE.MathUtils.smoothstep(hw.distToAccess, 1.8, 4.6);
+        tmp.lerp(colRedEarth, acBlend * 0.68);
+      }
+    }
 
     // Faixa suave de terra batida ao redor da mureta externa
     const distYard = Math.max(
@@ -520,52 +577,55 @@ export function buildTerrainAndYard(
   }
 
   // ===========================================================================
-  // 5. TORRE ERB REMOTA NO HORIZONTE LESTE (ALVO VISUAL DO RÁDIO ENLACE 05)
+  // 5. TORRE ERB REMOTA OPCIONAL (omitida no chunk triangular onde BT/MT/AT se ligam diretamente)
   // ===========================================================================
   const rx = REMOTE_TOWER_POS.x;
   const rz = REMOTE_TOWER_POS.z;
   const ry = getTerrainHeight(rx, rz);
+  let remoteBeacon: THREE.Mesh | null = null;
 
-  const remoteGroup = new THREE.Group();
-  remoteGroup.position.set(rx, ry - 0.1, rz);
+  if (includeRemoteTower) {
+    const remoteGroup = new THREE.Group();
+    remoteGroup.position.set(rx, ry - 0.1, rz);
 
-  const rtTiers = 6;
-  const rtH = 26;
-  for (let s = 0; s < rtTiers; s++) {
-    const t0 = s / rtTiers;
-    const t1 = (s + 1) / rtTiers;
-    const r0 = THREE.MathUtils.lerp(2.1, 0.45, t0);
-    const r1 = THREE.MathUtils.lerp(2.1, 0.45, t1);
-    const segH = rtH / rtTiers;
-    const mat = s % 2 === 0 ? pbr.towerOrange : pbr.towerWhite;
-    const shell = new THREE.Mesh(
-      new THREE.CylinderGeometry(r1, r0, segH, 4, 1, true),
-      new THREE.MeshStandardMaterial({
-        color: mat === pbr.towerOrange ? 0xc85d24 : 0xe2e8f0,
-        wireframe: true,
-        roughness: 0.7,
-      })
+    const rtTiers = 6;
+    const rtH = 26;
+    for (let s = 0; s < rtTiers; s++) {
+      const t0 = s / rtTiers;
+      const t1 = (s + 1) / rtTiers;
+      const r0 = THREE.MathUtils.lerp(2.1, 0.45, t0);
+      const r1 = THREE.MathUtils.lerp(2.1, 0.45, t1);
+      const segH = rtH / rtTiers;
+      const mat = s % 2 === 0 ? pbr.towerOrange : pbr.towerWhite;
+      const shell = new THREE.Mesh(
+        new THREE.CylinderGeometry(r1, r0, segH, 4, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: mat === pbr.towerOrange ? 0xc85d24 : 0xe2e8f0,
+          wireframe: true,
+          roughness: 0.7,
+        })
+      );
+      shell.position.y = t0 * rtH + segH * 0.5;
+      remoteGroup.add(shell);
+    }
+
+    const remoteDish = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 0.9, 0.35, 14),
+      pbr.radomeWhite
     );
-    shell.position.y = t0 * rtH + segH * 0.5;
-    remoteGroup.add(shell);
+    remoteDish.rotation.z = Math.PI / 2;
+    remoteDish.position.set(-1.1, 21.5, 0);
+    remoteGroup.add(remoteDish);
+
+    remoteBeacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 10, 10),
+      pbr.beaconRed.clone()
+    );
+    remoteBeacon.position.y = rtH + 0.65;
+    remoteGroup.add(remoteBeacon);
+
+    root.add(remoteGroup);
   }
-
-  const remoteDish = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 0.9, 0.35, 14),
-    pbr.radomeWhite
-  );
-  remoteDish.rotation.z = Math.PI / 2;
-  remoteDish.position.set(-1.1, 21.5, 0);
-  remoteGroup.add(remoteDish);
-
-  const remoteBeacon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 10, 10),
-    pbr.beaconRed.clone()
-  );
-  remoteBeacon.position.y = rtH + 0.65;
-  remoteGroup.add(remoteBeacon);
-
-  root.add(remoteGroup);
 
   return {
     group: root,
