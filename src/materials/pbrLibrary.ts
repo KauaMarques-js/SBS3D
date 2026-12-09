@@ -1656,11 +1656,11 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   cfRCtx.fillStyle = '#dcdcdc'; // Faixa azul-marinho fosca (~0.86)
   cfRCtx.fillRect(0, 34, 1024, 158);
 
-  // Tipografia branca nítida centralizada "COMANDO REGIONAL"
+  // Tipografia branca nítida centralizada "PMMT"
   cfCtx.fillStyle = '#f3f5f8';
-  cfCtx.font = '700 66px "Space Grotesk", "IBM Plex Sans", sans-serif';
+  cfCtx.font = '700 84px "Space Grotesk", "IBM Plex Sans", sans-serif';
   cfCtx.textAlign = 'center';
-  cfCtx.fillText('COMANDO REGIONAL', 512, 136);
+  cfCtx.fillText('PMMT', 512, 142);
   cfCtx.textAlign = 'left';
 
   // Sombra suave da marquise frontal na área central
@@ -2150,9 +2150,9 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   cf2RCtx.fillStyle = '#dcdcdc';
   cf2RCtx.fillRect(0, 26, 1024, 118);
   cf2Ctx.fillStyle = '#f3f5f8';
-  cf2Ctx.font = '700 62px "Space Grotesk", "IBM Plex Sans", sans-serif';
+  cf2Ctx.font = '700 76px "Space Grotesk", "IBM Plex Sans", sans-serif';
   cf2Ctx.textAlign = 'center';
-  cf2Ctx.fillText('COMANDO REGIONAL', 512, 108);
+  cf2Ctx.fillText('PMMT', 512, 112);
   cf2Ctx.textAlign = 'left';
 
   // Linha sutil de laje entre 1º e 2º pavimentos

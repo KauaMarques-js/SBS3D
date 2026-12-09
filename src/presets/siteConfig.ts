@@ -51,8 +51,8 @@ export const SECURITY_FORCE_META: Record<SecurityForce, SecurityForceMeta> = {
   },
   PM_CR: {
     id: 'PM_CR',
-    shortBadge: 'CR',
-    label: 'Comando Regional',
+    shortBadge: 'PMMT',
+    label: 'PMMT',
     vehicleLabel: 'POLÍCIA',
     accentHex: '#2563eb',
   },
