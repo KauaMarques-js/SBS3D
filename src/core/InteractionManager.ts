@@ -185,6 +185,17 @@ export class InteractionManager {
       }
     } else {
       if (shelterOpen) {
+        // Prioridade limpa com o Gabinete 41U aberto:
+        // 1) Caixa de Baterias (07) se for o alvo mais próximo
+        if (tierHits[0]?.object.userData.equipmentId === '07') {
+          return { tier: hitTier, id: '07' };
+        }
+        // 2) BSR TETRA (03) tem prioridade sobre o bastidor do Rack (02) atrás dele
+        const bsrHit = tierHits.find((h) => h.object.userData.equipmentId === '03');
+        if (bsrHit && !externalTeltronic) {
+          return { tier: hitTier, id: '03' };
+        }
+        // 3) Rack 19" (02) ou demais internos
         const internalHit = tierHits.find((h) =>
           isInternalId(h.object.userData.equipmentId as EquipmentId | undefined)
         );

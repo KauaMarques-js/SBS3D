@@ -148,115 +148,117 @@ export function buildTrafficSystem(
     );
   } else if (tier === 'MT') {
     // Bairro Metropolitano (ruas de 2 faixas com mão direita brasileira + cruzamentos sincronizados)
+    // Limites exatos do anel viário fechado: X in [-110, 134], Z in [-103, 58] (zero carro na grama!)
     crossXs = [-20.5, 38.5];
     crossZs = [19.5, -19.5];
     intersectionBoxHalf = 6.3;
 
     carRunners.push(
       // Avenida frontal (z = 19.5): +X na faixa +Z (21.8) | -X na faixa -Z (17.2)
-      makeRunner('lineX', 21.8, 0, -145, 145, -105, 9.4, CAR_HALF_LEN),
-      makeRunner('lineX', 21.8, 0, -145, 145, 12, 9.4, CAR_HALF_LEN),
-      makeRunner('lineX', 17.2, 0, -145, 145, 118, -9.4, CAR_HALF_LEN),
-      makeRunner('lineX', 17.2, 0, -145, 145, -62, -9.4, CAR_HALF_LEN),
+      makeRunner('lineX', 21.8, 0, -106, 130, -90, 9.4, CAR_HALF_LEN),
+      makeRunner('lineX', 21.8, 0, -106, 130, 12, 9.4, CAR_HALF_LEN),
+      makeRunner('lineX', 17.2, 0, -106, 130, 108, -9.4, CAR_HALF_LEN),
+      makeRunner('lineX', 17.2, 0, -106, 130, -62, -9.4, CAR_HALF_LEN),
       // Rua traseira (z = -19.5): +X em -17.5 | -X em -21.5
-      makeRunner('lineX', -17.5, 0, -145, 145, -58, 8.8, CAR_HALF_LEN),
-      makeRunner('lineX', -21.5, 0, -145, 145, 76, -8.8, CAR_HALF_LEN),
+      makeRunner('lineX', -17.5, 0, -106, 130, -58, 8.8, CAR_HALF_LEN),
+      makeRunner('lineX', -21.5, 0, -106, 130, 76, -8.8, CAR_HALF_LEN),
       // Rua transversal oeste (x = -20.5): +Z em -22.6 | -Z em -18.4
-      makeRunner('lineZ', -22.6, 0, -120, 120, -64, 8.5, CAR_HALF_LEN),
-      makeRunner('lineZ', -18.4, 0, -120, 120, 62, -8.5, CAR_HALF_LEN),
+      makeRunner('lineZ', -22.6, 0, -101, 56, -64, 8.5, CAR_HALF_LEN),
+      makeRunner('lineZ', -18.4, 0, -101, 56, 34, -8.5, CAR_HALF_LEN),
       // Rua transversal leste (x = 38.5): +Z em 36.4 | -Z em 40.6
-      makeRunner('lineZ', 36.4, 0, -120, 120, 58, 8.5, CAR_HALF_LEN),
-      makeRunner('lineZ', 40.6, 0, -120, 120, -56, -8.5, CAR_HALF_LEN)
+      makeRunner('lineZ', 36.4, 0, -101, 56, 32, 8.5, CAR_HALF_LEN),
+      makeRunner('lineZ', 40.6, 0, -101, 56, -56, -8.5, CAR_HALF_LEN)
     );
 
     // 1 VTR patrulhando na faixa -X (z = 17.2, rente à SBS e ao CR) no sentido correto da via
     vtrRunners.push(
-      makeRunner('lineX', 17.2, 0, -145, 145, 16, -9.4, VTR_HALF_LEN)
+      makeRunner('lineX', 17.2, 0, -106, 130, 16, -9.4, VTR_HALF_LEN)
     );
   } else {
-    // AT: Centro Metropolitano — maior movimento em todas as avenidas (internas e perimetrais), bem espaçado
+    // AT: Centro Metropolitano — maior movimento em todas as avenidas dentro do anel viário fechado
+    // Limites estritos com folga de para-choque: X in [-130, 126], Z in [-101, 56] (zero veículo na grama!)
     crossXs = [-72.0, -21.0, 38.8, 88.0];
     crossZs = [-64.0, -19.5, 19.8, 62.0];
     intersectionBoxHalf = 6.2;
 
     carRunners.push(
       // Avenida frontal (z = 19.8): 4 faixas movimentadas
-      makeRunner('lineX', 21.3, 0, -160, 160, -132, 12.2, CAR_HALF_LEN),
-      makeRunner('lineX', 21.3, 0, -160, 160, -46, 12.2, CAR_HALF_LEN),
-      makeRunner('lineX', 21.3, 0, -160, 160, 62, 12.2, CAR_HALF_LEN),
+      makeRunner('lineX', 21.3, 0, -130, 126, -114, 12.2, CAR_HALF_LEN),
+      makeRunner('lineX', 21.3, 0, -130, 126, -46, 12.2, CAR_HALF_LEN),
+      makeRunner('lineX', 21.3, 0, -130, 126, 62, 12.2, CAR_HALF_LEN),
 
-      makeRunner('lineX', 24.0, 0, -160, 160, -142, 9.8, CAR_HALF_LEN),
-      makeRunner('lineX', 24.0, 0, -160, 160, 10, 9.8, CAR_HALF_LEN),
-      makeRunner('lineX', 24.0, 0, -160, 160, 114, 9.8, CAR_HALF_LEN),
+      makeRunner('lineX', 24.0, 0, -130, 126, -118, 9.8, CAR_HALF_LEN),
+      makeRunner('lineX', 24.0, 0, -130, 126, 10, 9.8, CAR_HALF_LEN),
+      makeRunner('lineX', 24.0, 0, -130, 126, 100, 9.8, CAR_HALF_LEN),
 
-      makeRunner('lineX', 18.3, 0, -160, 160, 136, -12.2, CAR_HALF_LEN),
-      makeRunner('lineX', 18.3, 0, -160, 160, 12, -12.2, CAR_HALF_LEN),
-      makeRunner('lineX', 18.3, 0, -160, 160, -96, -12.2, CAR_HALF_LEN),
+      makeRunner('lineX', 18.3, 0, -130, 126, 114, -12.2, CAR_HALF_LEN),
+      makeRunner('lineX', 18.3, 0, -130, 126, 12, -12.2, CAR_HALF_LEN),
+      makeRunner('lineX', 18.3, 0, -130, 126, -96, -12.2, CAR_HALF_LEN),
 
-      makeRunner('lineX', 15.6, 0, -160, 160, 126, -9.8, CAR_HALF_LEN),
-      makeRunner('lineX', 15.6, 0, -160, 160, -6, -9.8, CAR_HALF_LEN),
-      makeRunner('lineX', 15.6, 0, -160, 160, -110, -9.8, CAR_HALF_LEN),
+      makeRunner('lineX', 15.6, 0, -130, 126, 106, -9.8, CAR_HALF_LEN),
+      makeRunner('lineX', 15.6, 0, -130, 126, -6, -9.8, CAR_HALF_LEN),
+      makeRunner('lineX', 15.6, 0, -130, 126, -104, -9.8, CAR_HALF_LEN),
 
       // Avenida paralela traseira (z = -19.5): +X em -17.1 | -X em -21.9
-      makeRunner('lineX', -17.1, 0, -160, 160, -128, 10.8, CAR_HALF_LEN),
-      makeRunner('lineX', -17.1, 0, -160, 160, -4, 10.8, CAR_HALF_LEN),
-      makeRunner('lineX', -17.1, 0, -160, 160, 112, 10.8, CAR_HALF_LEN),
-      makeRunner('lineX', -21.9, 0, -160, 160, 124, -10.8, CAR_HALF_LEN),
-      makeRunner('lineX', -21.9, 0, -160, 160, 6, -10.8, CAR_HALF_LEN),
-      makeRunner('lineX', -21.9, 0, -160, 160, -104, -10.8, CAR_HALF_LEN),
+      makeRunner('lineX', -17.1, 0, -130, 126, -112, 10.8, CAR_HALF_LEN),
+      makeRunner('lineX', -17.1, 0, -130, 126, -4, 10.8, CAR_HALF_LEN),
+      makeRunner('lineX', -17.1, 0, -130, 126, 98, 10.8, CAR_HALF_LEN),
+      makeRunner('lineX', -21.9, 0, -130, 126, 110, -10.8, CAR_HALF_LEN),
+      makeRunner('lineX', -21.9, 0, -130, 126, 6, -10.8, CAR_HALF_LEN),
+      makeRunner('lineX', -21.9, 0, -130, 126, -100, -10.8, CAR_HALF_LEN),
 
       // Avenida transversal oeste (x = -21.0): +Z em -23.5 | -Z em -18.5
-      makeRunner('lineZ', -23.5, 0, -135, 135, -112, 10.0, CAR_HALF_LEN),
-      makeRunner('lineZ', -23.5, 0, -135, 135, -40, 10.0, CAR_HALF_LEN),
-      makeRunner('lineZ', -23.5, 0, -135, 135, 86, 10.0, CAR_HALF_LEN),
-      makeRunner('lineZ', -18.5, 0, -135, 135, 112, -10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', -18.5, 0, -135, 135, 42, -10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', -18.5, 0, -135, 135, -92, -10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', -23.5, 0, -101, 56, -90, 10.0, CAR_HALF_LEN),
+      makeRunner('lineZ', -23.5, 0, -101, 56, -32, 10.0, CAR_HALF_LEN),
+      makeRunner('lineZ', -23.5, 0, -101, 56, 34, 10.0, CAR_HALF_LEN),
+      makeRunner('lineZ', -18.5, 0, -101, 56, 44, -10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', -18.5, 0, -101, 56, -14, -10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', -18.5, 0, -101, 56, -80, -10.4, CAR_HALF_LEN),
 
       // Avenida transversal leste (x = 38.8): +Z em 36.3 | -Z em 41.3
-      makeRunner('lineZ', 36.3, 0, -135, 135, -108, 10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', 36.3, 0, -135, 135, -36, 10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', 36.3, 0, -135, 135, 90, 10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', 41.3, 0, -135, 135, 108, -10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', 41.3, 0, -135, 135, 38, -10.4, CAR_HALF_LEN),
-      makeRunner('lineZ', 41.3, 0, -135, 135, -88, -10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', 36.3, 0, -101, 56, -88, 10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', 36.3, 0, -101, 56, -28, 10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', 36.3, 0, -101, 56, 38, 10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', 41.3, 0, -101, 56, 42, -10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', 41.3, 0, -101, 56, -18, -10.4, CAR_HALF_LEN),
+      makeRunner('lineZ', 41.3, 0, -101, 56, -78, -10.4, CAR_HALF_LEN),
 
       // Avenidas externas (sul z = 62.0, norte z = -64.0, oeste x = -72.0, leste x = 88.0)
-      makeRunner('lineX', 64.2, 0, -155, 155, -102, 10.2, CAR_HALF_LEN),
-      makeRunner('lineX', 64.2, 0, -155, 155, 58, 10.2, CAR_HALF_LEN),
-      makeRunner('lineX', 59.8, 0, -155, 155, 112, -10.2, CAR_HALF_LEN),
-      makeRunner('lineX', 59.8, 0, -155, 155, -48, -10.2, CAR_HALF_LEN),
+      makeRunner('lineX', 64.2, 0, -130, 126, -100, 10.2, CAR_HALF_LEN),
+      makeRunner('lineX', 64.2, 0, -130, 126, 56, 10.2, CAR_HALF_LEN),
+      makeRunner('lineX', 59.8, 0, -130, 126, 100, -10.2, CAR_HALF_LEN),
+      makeRunner('lineX', 59.8, 0, -130, 126, -48, -10.2, CAR_HALF_LEN),
 
-      makeRunner('lineX', -61.8, 0, -155, 155, -106, 10.2, CAR_HALF_LEN),
-      makeRunner('lineX', -61.8, 0, -155, 155, 62, 10.2, CAR_HALF_LEN),
-      makeRunner('lineX', -66.2, 0, -155, 155, 116, -10.2, CAR_HALF_LEN),
-      makeRunner('lineX', -66.2, 0, -155, 155, -46, -10.2, CAR_HALF_LEN),
+      makeRunner('lineX', -61.8, 0, -130, 126, -102, 10.2, CAR_HALF_LEN),
+      makeRunner('lineX', -61.8, 0, -130, 126, 60, 10.2, CAR_HALF_LEN),
+      makeRunner('lineX', -66.2, 0, -130, 126, 104, -10.2, CAR_HALF_LEN),
+      makeRunner('lineX', -66.2, 0, -130, 126, -46, -10.2, CAR_HALF_LEN),
 
-      makeRunner('lineZ', -74.2, 0, -135, 135, -96, 9.6, CAR_HALF_LEN),
-      makeRunner('lineZ', -74.2, 0, -135, 135, 42, 9.6, CAR_HALF_LEN),
-      makeRunner('lineZ', -69.8, 0, -135, 135, 96, -9.6, CAR_HALF_LEN),
-      makeRunner('lineZ', -69.8, 0, -135, 135, -40, -9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', -74.2, 0, -101, 56, -84, 9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', -74.2, 0, -101, 56, 22, 9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', -69.8, 0, -101, 56, 40, -9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', -69.8, 0, -101, 56, -40, -9.6, CAR_HALF_LEN),
 
-      makeRunner('lineZ', 85.8, 0, -135, 135, -92, 9.6, CAR_HALF_LEN),
-      makeRunner('lineZ', 85.8, 0, -135, 135, 44, 9.6, CAR_HALF_LEN),
-      makeRunner('lineZ', 90.2, 0, -135, 135, 94, -9.6, CAR_HALF_LEN),
-      makeRunner('lineZ', 90.2, 0, -135, 135, -38, -9.6, CAR_HALF_LEN)
+      makeRunner('lineZ', 85.8, 0, -101, 56, -80, 9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', 85.8, 0, -101, 56, 24, 9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', 90.2, 0, -101, 56, 38, -9.6, CAR_HALF_LEN),
+      makeRunner('lineZ', 90.2, 0, -101, 56, -38, -9.6, CAR_HALF_LEN)
     );
 
     // 4 Ônibus urbanos nas faixas da direita (espaçados para nunca travar cruzamentos)
     busRunners.push(
-      makeRunner('lineX', 24.0, 0, -160, 160, -52, 9.8, BUS_HALF_LEN),
-      makeRunner('lineX', 15.6, 0, -160, 160, 64, -9.8, BUS_HALF_LEN),
-      makeRunner('lineX', -21.9, 0, -160, 160, -48, -10.8, BUS_HALF_LEN),
-      makeRunner('lineX', 64.2, 0, -155, 155, -4, 10.2, BUS_HALF_LEN)
+      makeRunner('lineX', 24.0, 0, -130, 126, -52, 9.8, BUS_HALF_LEN),
+      makeRunner('lineX', 15.6, 0, -130, 126, 64, -9.8, BUS_HALF_LEN),
+      makeRunner('lineX', -21.9, 0, -130, 126, -48, -10.8, BUS_HALF_LEN),
+      makeRunner('lineX', 64.2, 0, -130, 126, -4, 10.2, BUS_HALF_LEN)
     );
 
     // 4 VTRs simultâneas em 4 faixas de mão única distintas
     vtrRunners.push(
-      makeRunner('lineX', 21.3, 0, -160, 160, 8, 12.2, VTR_HALF_LEN),
-      makeRunner('lineX', 18.3, 0, -160, 160, -44, -12.2, VTR_HALF_LEN),
-      makeRunner('lineZ', -18.5, 0, -135, 135, -2, -10.4, VTR_HALF_LEN),
-      makeRunner('lineZ', 36.3, 0, -135, 135, 4, 10.4, VTR_HALF_LEN)
+      makeRunner('lineX', 21.3, 0, -130, 126, 8, 12.2, VTR_HALF_LEN),
+      makeRunner('lineX', 18.3, 0, -130, 126, -44, -12.2, VTR_HALF_LEN),
+      makeRunner('lineZ', -18.5, 0, -101, 56, -2, -10.4, VTR_HALF_LEN),
+      makeRunner('lineZ', 36.3, 0, -101, 56, 4, 10.4, VTR_HALF_LEN)
     );
   }
 

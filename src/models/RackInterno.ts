@@ -670,10 +670,16 @@ export function buildRackInterno(pbr: PBRLibrary, tier: SiteTier = 'BT'): RackBu
     group.add(breaker);
   }
 
-  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.12, 0.78), pbr.hitProxyMaterial);
-  hitProxy.position.set(0, 1.04, 0.02);
-  hitProxy.userData.isHitProxy = true;
-  group.add(hitProxy);
+  // Hitboxes separados (superior = Combinador RF, inferior = MNI + PSI) deixando o vão da BSR TETRA (03) 100% livre para clique!
+  const hitProxyLower = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.1, 0.72), pbr.hitProxyMaterial);
+  hitProxyLower.position.set(0, 0.58, 0.02);
+  hitProxyLower.userData.isHitProxy = true;
+  group.add(hitProxyLower);
+
+  const hitProxyUpper = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.72), pbr.hitProxyMaterial);
+  hitProxyUpper.position.set(0, 1.88, 0.02);
+  hitProxyUpper.userData.isHitProxy = true;
+  group.add(hitProxyUpper);
 
   return { group, leds };
 }

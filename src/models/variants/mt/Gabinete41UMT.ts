@@ -115,15 +115,16 @@ export function buildGabinete41UMT(pbr: PBRLibrary): Gabinete41UMTController {
 
   // ---------------------------------------------------------------------------
   // 3. Porta Frontal Articulada do Gabinete 41U + Ar-Condicionado Integrado STULZ
+  // Dobradiça na direita (+X) abrindo para fora/direita, deixando 02, 03 e a Caixa de Baterias (07 à esquerda) 100% livres para clique!
   // ---------------------------------------------------------------------------
   const doorPivot = new THREE.Group();
-  doorPivot.position.set(-halfW + 0.02, 0.08, halfD);
+  doorPivot.position.set(halfW - 0.02, 0.08, halfD);
   group.add(doorPivot);
 
   const doorH = h - 0.1;
   const doorW = w - 0.04;
   const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.04), pbr.cabinetGray);
-  doorPanel.position.set(doorW * 0.5, doorH * 0.5, 0);
+  doorPanel.position.set(-doorW * 0.5, doorH * 0.5, 0);
   doorPanel.castShadow = true;
   doorPanel.receiveShadow = true;
   doorPivot.add(doorPanel);
@@ -133,7 +134,7 @@ export function buildGabinete41UMT(pbr: PBRLibrary): Gabinete41UMTController {
     new THREE.BoxGeometry(doorW - 0.06, doorH - 0.06, 0.015),
     pbr.blackCable
   );
-  gasket.position.set(doorW * 0.5, doorH * 0.5, -0.022);
+  gasket.position.set(-doorW * 0.5, doorH * 0.5, -0.022);
   doorPivot.add(gasket);
 
   // Ar-condicionado integrado STULZ CVO20002208000 acoplado na porta frontal (999 x 409 x 286 mm)
@@ -141,7 +142,7 @@ export function buildGabinete41UMT(pbr: PBRLibrary): Gabinete41UMTController {
   const acH = 1.06;
   const acD = 0.28;
   const acBody = new THREE.Mesh(new THREE.BoxGeometry(acW, acH, acD), pbr.galvanized);
-  acBody.position.set(doorW * 0.48, doorH * 0.56, acD * 0.5 + 0.02);
+  acBody.position.set(-doorW * 0.48, doorH * 0.56, acD * 0.5 + 0.02);
   acBody.castShadow = true;
   acBody.receiveShadow = true;
   doorPivot.add(acBody);
@@ -149,7 +150,7 @@ export function buildGabinete41UMT(pbr: PBRLibrary): Gabinete41UMTController {
   // Grelhas superior e inferior do ar-condicionado STULZ
   [0.34, -0.32].forEach((dy) => {
     const grille = new THREE.Mesh(new THREE.BoxGeometry(acW - 0.08, 0.24, 0.02), pbr.darkSteel);
-    grille.position.set(doorW * 0.48, doorH * 0.56 + dy, acD + 0.022);
+    grille.position.set(-doorW * 0.48, doorH * 0.56 + dy, acD + 0.022);
     doorPivot.add(grille);
 
     for (let s = -2; s <= 2; s++) {
@@ -157,19 +158,19 @@ export function buildGabinete41UMT(pbr: PBRLibrary): Gabinete41UMTController {
         new THREE.BoxGeometry(acW - 0.1, 0.014, 0.026),
         pbr.galvanized
       );
-      slat.position.set(doorW * 0.48, doorH * 0.56 + dy + s * 0.036, acD + 0.026);
+      slat.position.set(-doorW * 0.48, doorH * 0.56 + dy + s * 0.036, acD + 0.026);
       doorPivot.add(slat);
     }
   });
 
   // Visor digital de controle do AC
   const acDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.015), pbr.darkSteel);
-  acDisplay.position.set(doorW * 0.48, doorH * 0.56 + 0.06, acD + 0.022);
+  acDisplay.position.set(-doorW * 0.48, doorH * 0.56 + 0.06, acD + 0.022);
   doorPivot.add(acDisplay);
 
-  // Maçaneta / fechadura de 3 pontos + dobradiças reforçadas
+  // Maçaneta / fechadura de 3 pontos (lado esquerdo) + dobradiças reforçadas (lado direito)
   const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.18, 0.04), pbr.darkSteel);
-  handle.position.set(doorW - 0.07, doorH * 0.46, 0.035);
+  handle.position.set(-doorW + 0.07, doorH * 0.46, 0.035);
   doorPivot.add(handle);
 
   [0.28, doorH * 0.5, doorH - 0.28].forEach((hy) => {
@@ -316,9 +317,9 @@ export function buildGabinete41UMT(pbr: PBRLibrary): Gabinete41UMTController {
   const animState = { progress: 0 };
 
   const applyOpenProgress = (p: number) => {
-    // Porta do gabinete 41U abre -108 graus para frente/esquerda
-    doorPivot.rotation.y = THREE.MathUtils.lerp(0.0, -Math.PI * 0.6, p);
-    // Porta da caixa de baterias abre -98 graus para mostrar o banco de 6 baterias
+    // Porta do gabinete 41U abre +115 graus para frente/direita (sem obstruir a Caixa de Baterias 07 à esquerda)
+    doorPivot.rotation.y = THREE.MathUtils.lerp(0.0, Math.PI * 0.64, p);
+    // Porta da caixa de baterias abre -98 graus para esquerda mostrando as 6 baterias
     batDoorPivot.rotation.y = THREE.MathUtils.lerp(0.0, -Math.PI * 0.54, p);
     interiorLight.intensity = p * 2.2;
   };

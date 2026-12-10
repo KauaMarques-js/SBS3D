@@ -20,8 +20,11 @@ import {
 import {
   RuralHighwayBuildResult,
   buildRuralHighway,
-  getHighwayCenterZ,
 } from './environment/RuralHighway';
+import {
+  buildCityConnectorInfill,
+  getValleyElevation,
+} from './environment/CityConnectorInfill';
 import { buildTerrainAndYard } from './environment/TerrainAndYard';
 import { buildUrbanDenseAT } from './environment/UrbanDenseAT';
 import { UrbanEnvironmentResult, buildUrbanSuburbMT } from './environment/UrbanSuburbMT';
@@ -131,35 +134,6 @@ function disposeSubtree(root: THREE.Object3D, shared: SharedPbrRegistry): void {
   });
 }
 
-/**
- * Conecta duas pontas viárias existentes usando apenas um plano plano com o material de asfalto já existente.
- */
-function createRoadConnectorMesh(
-  x1: number,
-  z1: number,
-  x2: number,
-  z2: number,
-  width: number,
-  y: number,
-  material: THREE.Material
-): THREE.Mesh {
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const geo = new THREE.PlaneGeometry(width, len);
-  const uv = geo.attributes.uv;
-  const vReps = len / 12.0;
-  for (let i = 0; i < uv.count; i++) {
-    uv.setY(i, uv.getY(i) * vReps);
-  }
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.rotation.z = Math.atan2(x2 - x1, z2 - z1);
-  mesh.position.set((x1 + x2) * 0.5, y, (z1 + z2) * 0.5);
-  mesh.receiveShadow = true;
-  mesh.updateMatrix();
-  mesh.matrixAutoUpdate = false;
-  return mesh;
-}
-
 type VegetationBuildResult = ReturnType<typeof buildVegetation>;
 type BlinkingIndicator = SBSAssembly['indicators'][number];
 
@@ -267,13 +241,14 @@ function bootstrap(): void {
   const pbr = createPBRLibrary(sceneManager.renderer.capabilities.getMaxAnisotropy());
   const sharedPbr = collectSharedPbr(pbr);
 
-  // 2. Plano contínuo texturizado (reusa pbr.terrain) eliminando qualquer área sem textura durante o voo entre torres
+  // 2. Vale natural emoldurado por colinas suaves (reusa pbr.terrain) para limitar o mapa de forma orgânica sem horizonte vazio infinito
   const chunkBaseGroup = new THREE.Group();
   chunkBaseGroup.name = 'UnifiedTriangleChunkBase';
-  const baseHorizonGeo = new THREE.PlaneGeometry(1800, 1800, 24, 24);
+  const horizonCenterZ = -70;
+  const baseHorizonGeo = new THREE.PlaneGeometry(1260, 1260, 64, 64);
   baseHorizonGeo.rotateX(-Math.PI / 2);
   const bhUv = baseHorizonGeo.attributes.uv;
-  const bhScale = 1800 / 380;
+  const bhScale = 1260 / 380;
   for (let i = 0; i < bhUv.count; i++) {
     bhUv.setXY(i, bhUv.getX(i) * bhScale, bhUv.getY(i) * bhScale);
   }
@@ -281,19 +256,28 @@ function bootstrap(): void {
   const bhCols = new Float32Array(bhPos.count * 3);
   const cGrassA = new THREE.Color(0x5f743d);
   const cGrassB = new THREE.Color(0x737e49);
+  const cHillShade = new THREE.Color(0x4b6336);
   const cTmp = new THREE.Color();
   for (let i = 0; i < bhPos.count; i++) {
     const x = bhPos.getX(i);
-    const z = bhPos.getZ(i);
-    const mixVal = 0.5 + 0.5 * Math.sin(x * 0.015 + 0.4) * Math.cos(z * 0.014 - 0.6);
+    const localZ = bhPos.getZ(i);
+    const worldZ = localZ + horizonCenterZ;
+    const hillY = getValleyElevation(x, worldZ);
+    bhPos.setY(i, hillY);
+
+    const mixVal = 0.5 + 0.5 * Math.sin(x * 0.015 + 0.4) * Math.cos(worldZ * 0.014 - 0.6);
     cTmp.copy(cGrassA).lerp(cGrassB, mixVal * 0.65);
+    if (hillY > 0.5) {
+      cTmp.lerp(cHillShade, Math.min(0.45, hillY / 42));
+    }
     bhCols[i * 3] = cTmp.r;
     bhCols[i * 3 + 1] = cTmp.g;
     bhCols[i * 3 + 2] = cTmp.b;
   }
   baseHorizonGeo.setAttribute('color', new THREE.BufferAttribute(bhCols, 3));
+  baseHorizonGeo.computeVertexNormals();
   const baseHorizon = new THREE.Mesh(baseHorizonGeo, pbr.terrain);
-  baseHorizon.position.set(0, -0.06, -20);
+  baseHorizon.position.set(0, -0.06, horizonCenterZ);
   baseHorizon.receiveShadow = true;
   baseHorizon.updateMatrix();
   baseHorizon.matrixAutoUpdate = false;
@@ -441,54 +425,9 @@ function bootstrap(): void {
     traffic: atTraffic,
   });
 
-  // 4. Conexões Viárias Simples ligando as pontas das vias já existentes (mesmos materiais de asfalto)
-  // MT ↔ AT: liga a avenida frontal (z ≈ 179.5) e a traseira (z ≈ 140.5) sobre a faixa de transição X = [-52, +32]
-  chunkBaseGroup.add(
-    createRoadConnectorMesh(
-      mtOff[0] + 168,
-      mtOff[2] + 19.5,
-      atOff[0] - 188,
-      atOff[2] + 19.8,
-      10.8,
-      0.052,
-      pbr.urbanAsphalt
-    )
-  );
-  chunkBaseGroup.add(
-    createRoadConnectorMesh(
-      mtOff[0] + 168,
-      mtOff[2] - 19.5,
-      atOff[0] - 188,
-      atOff[2] - 19.5,
-      9.0,
-      0.048,
-      pbr.urbanAsphalt
-    )
-  );
-  // MT ↔ BT: liga a transversal leste da MT (x = -181.5, z = +12) à ponta oeste da rodovia da BT
-  chunkBaseGroup.add(
-    createRoadConnectorMesh(
-      mtOff[0] + 38.5,
-      mtOff[2] - 148,
-      btOff[0] - 165,
-      btOff[2] + getHighwayCenterZ(-165),
-      8.2,
-      0.05,
-      pbr.highwayAsphalt
-    )
-  );
-  // AT ↔ BT: liga a transversal oeste da AT (x = +199, z = -8) à ponta leste da rodovia da BT
-  chunkBaseGroup.add(
-    createRoadConnectorMesh(
-      atOff[0] - 21.0,
-      atOff[2] - 168,
-      btOff[0] + 165,
-      btOff[2] + getHighwayCenterZ(165),
-      8.2,
-      0.05,
-      pbr.highwayAsphalt
-    )
-  );
+  // 4. Malha Urbana Contínua (MT <-> Centro <-> AT) + Rodovias Rurais ligando até a BT (100% assets existentes)
+  const cityInfill = buildCityConnectorInfill(pbr);
+  chunkBaseGroup.add(cityInfill.group);
   sceneManager.scene.add(chunkBaseGroup);
 
   // 4B. Vegetação Unificada (árvores originais + grama original da BT compartilhadas em BT, MT e AT em um único InstancedMesh!)
@@ -518,6 +457,7 @@ function bootstrap(): void {
   const extraTrees: ExtraTreeSpot[] = [
     ...translateTrees(mtUrbanEnv.treeSpots, mtOff),
     ...translateTrees(atUrbanEnv.treeSpots, atOff),
+    ...cityInfill.treeSpots,
   ];
 
   const extraGrassZones: ExtraGrassZone[] = [
@@ -534,6 +474,17 @@ function bootstrap(): void {
       radius: 112,
       exclusions: translateExclusions(atUrbanEnv.exclusionZones, atOff),
       count: 1600,
+    },
+    {
+      centerX: 0,
+      centerZ: 55,
+      radius: 145,
+      exclusions: [
+        ...translateExclusions(mtUrbanEnv.exclusionZones, mtOff),
+        ...translateExclusions(atUrbanEnv.exclusionZones, atOff),
+        ...cityInfill.exclusionZones,
+      ],
+      count: 1400,
     },
   ];
 
@@ -955,6 +906,7 @@ function bootstrap(): void {
     });
     vertices.clear();
 
+    cityInfill.dispose();
     sceneManager.scene.remove(chunkBaseGroup);
     disposeSubtree(chunkBaseGroup, sharedPbr);
 

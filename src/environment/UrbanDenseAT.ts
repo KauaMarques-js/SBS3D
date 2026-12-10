@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { PBRLibrary } from '../materials/pbrLibrary';
 import { CR_BOUNDS, CR_DRIVEWAY_BOUNDS } from './ComandoRegional';
 import {
+  CondoWallRect,
   UrbanEnvironmentResult,
+  buildCondominiumWalls,
   buildRemoteRepeaterTower,
   buildUrbanSBSCompound,
   buildUrbanStreetProps,
@@ -81,14 +83,20 @@ export function buildUrbanDenseAT(
   };
 
   // Avenida frontal larga (12.0m = 4 faixas movimentadas) + avenidas paralelas e transversais
-  addAvenue(0, 19.8, 12.0, 380, true);
-  addAvenue(0, -19.5, 10.0, 380, true);
-  addAvenue(0, 62.0, 9.6, 360, true);
-  addAvenue(0, -64.0, 9.6, 360, true);
-  addAvenue(-21.0, 0, 10.4, 340, false);
-  addAvenue(38.8, 0, 10.4, 340, false);
-  addAvenue(-72.0, 0, 9.2, 320, false);
-  addAvenue(88.0, 0, 9.2, 320, false);
+  // No chunk unificado (!includeRemoteTowers), todas as avenidas fecham limpas no Centro (local x = -139), Perimetral Leste (local x = +134), Norte (z = -107) e Sul (z = +62)
+  const ewLen = includeRemoteTowers ? 380 : 274;
+  const ewCenterX = includeRemoteTowers ? 0 : -2.5;
+  const nsLen = includeRemoteTowers ? 340 : 176;
+  const nsCenterZ = includeRemoteTowers ? 0 : -22.5;
+  const nsOuterLen = includeRemoteTowers ? 320 : 176;
+  addAvenue(ewCenterX, 19.8, 12.0, ewLen, true);
+  addAvenue(ewCenterX, -19.5, 10.0, ewLen, true);
+  addAvenue(ewCenterX, 62.0, 9.6, includeRemoteTowers ? 360 : 274, true);
+  addAvenue(ewCenterX, -64.0, 9.6, includeRemoteTowers ? 360 : 274, true);
+  addAvenue(-21.0, nsCenterZ, 10.4, nsLen, false);
+  addAvenue(38.8, nsCenterZ, 10.4, nsLen, false);
+  addAvenue(-72.0, nsCenterZ, 9.2, nsOuterLen, false);
+  addAvenue(88.0, nsCenterZ, 9.2, nsOuterLen, false);
 
   // Calçadas de concreto nas quadras urbanas (topo em y = 0.08: acima do asfalto 0.055 e abaixo dos pátios 0.118)
   const addSidewalk = (cx: number, cz: number, w: number, d: number) => {
@@ -109,6 +117,19 @@ export function buildUrbanDenseAT(
   addSidewalk(9.0, -41.5, 49.0, 34.0);
   addSidewalk(-46.5, -41.5, 40.0, 34.0);
   addSidewalk(63.4, -41.5, 38.5, 34.0);
+  // Quadras periféricas oeste e leste da AT (evita casas sobre grama solta)
+  addSidewalk(-96.0, -0.5, 36.0, 29.0);
+  addSidewalk(-96.0, 41.2, 36.0, 30.5);
+  addSidewalk(-96.0, -41.5, 36.0, 34.0);
+  addSidewalk(112.0, -0.5, 36.0, 29.0);
+  addSidewalk(112.0, 41.2, 36.0, 30.5);
+  addSidewalk(112.0, -41.5, 36.0, 34.0);
+  // Quadras dos condomínios verticais ao norte (entre z = -64 e Perimetral Norte z = -107)
+  addSidewalk(-96.0, -85.5, 36.0, 31.5);
+  addSidewalk(-46.5, -85.5, 40.0, 31.5);
+  addSidewalk(9.0, -85.5, 49.0, 31.5);
+  addSidewalk(63.4, -85.5, 38.5, 31.5);
+  addSidewalk(112.0, -85.5, 36.0, 31.5);
 
   // Faixas de pedestre nos cruzamentos movimentados (atravessando 100% da pista!)
   const addCrosswalk = (x: number, z: number, roadWidth: number, stripeLen: number, acrossZ: boolean) => {
@@ -158,12 +179,17 @@ export function buildUrbanDenseAT(
     zMax: number;
   }
 
-  const fromCenterSize = (x: number, z: number, w: number, d: number): Box2D => ({
-    xMin: x - w * 0.5,
-    xMax: x + w * 0.5,
-    zMin: z - d * 0.5,
-    zMax: z + d * 0.5,
-  });
+  const fromCenterSize = (x: number, z: number, w: number, d: number, rotY = 0): Box2D => {
+    const swapped = Math.abs(Math.sin(rotY)) > 0.5;
+    const effW = swapped ? d : w;
+    const effD = swapped ? w : d;
+    return {
+      xMin: x - effW * 0.5,
+      xMax: x + effW * 0.5,
+      zMin: z - effD * 0.5,
+      zMax: z + effD * 0.5,
+    };
+  };
 
   const boxesOverlap = (a: Box2D, b: Box2D, pad = 0): boolean =>
     a.xMin - pad < b.xMax &&
@@ -176,6 +202,7 @@ export function buildUrbanDenseAT(
     { xMin: -195, xMax: 195, zMin: -24.5, zMax: -14.5 }, // z = -19.5, w = 10.0
     { xMin: -185, xMax: 185, zMin: 57.2, zMax: 66.8 }, // z = 62.0, w = 9.6
     { xMin: -185, xMax: 185, zMin: -68.8, zMax: -59.2 }, // z = -64.0, w = 9.6
+    { xMin: -195, xMax: 195, zMin: -112.5, zMax: -101.5 }, // Perimetral Norte (World Z = 48)
     { xMin: -26.2, xMax: -15.8, zMin: -175, zMax: 175 }, // x = -21.0, w = 10.4
     { xMin: 33.6, xMax: 44.0, zMin: -175, zMax: 175 }, // x = 38.8, w = 10.4
     { xMin: -76.6, xMax: -67.4, zMin: -165, zMax: 165 }, // x = -72.0, w = 9.2
@@ -192,51 +219,55 @@ export function buildUrbanDenseAT(
   const lowHouseBoxes: Box2D[] = [];
 
   const residentialRows: Array<{ xs: number[]; z: number; rotY: number }> = [
-    // West-Mid (x in [-67.4, -26.2], z in [-14.5, 13.8])
-    { xs: [-61.5, -51.0, -40.5, -30.0], z: -8.6, rotY: Math.PI },
-    { xs: [-61.5, -51.0, -40.5], z: 7.4, rotY: 0 },
+    // West-Mid (x in [-67.4, -26.2], z in [-14.5, 13.8]) — 3 lotes espaçados (~11.5m entre centros)
+    { xs: [-59.8, -48.2, -36.6], z: -8.2, rotY: Math.PI },
+    { xs: [-59.8, -48.2], z: 7.4, rotY: 0 },
     // East-Mid (x in [44.0, 83.4], z in [-14.5, 13.8])
-    { xs: [49.2, 59.4, 69.6, 79.4], z: -8.6, rotY: Math.PI },
-    { xs: [49.2, 59.4, 69.6, 79.4], z: 7.4, rotY: 0 },
+    { xs: [51.2, 63.2, 75.2], z: -8.2, rotY: Math.PI },
+    { xs: [51.2, 63.2, 75.2], z: 7.4, rotY: 0 },
     // West-South (x in [-67.4, -26.2], z in [25.8, 57.2])
-    { xs: [-61.5, -51.0, -40.5, -30.0], z: 32.0, rotY: Math.PI },
-    { xs: [-61.5, -51.0, -40.5, -30.0], z: 41.5, rotY: Math.PI / 2 },
-    { xs: [-61.5, -51.0, -40.5, -30.0], z: 51.0, rotY: 0 },
-    // South-Center (x in [-15.8, 33.6], z in [25.8, 57.2]) — preenche quadra em frente ao AT
-    { xs: [-10.0, 1.0, 18.0, 28.5], z: 32.4, rotY: Math.PI },
-    { xs: [-10.0, 1.0, 12.0, 23.0, 30.0], z: 42.2, rotY: 0 },
-    { xs: [-10.0, 1.0, 12.0, 23.0, 30.0], z: 51.5, rotY: 0 },
+    { xs: [-59.8, -48.2, -36.6], z: 32.4, rotY: Math.PI },
+    { xs: [-59.8, -48.2, -36.6], z: 41.8, rotY: Math.PI },
+    { xs: [-59.8, -48.2, -36.6], z: 50.8, rotY: 0 },
+    // South-Center (x in [-15.8, 33.6], z in [25.8, 57.2]) — 4 lotes bem espaçados sem invadir vias
+    { xs: [-8.8, 3.0, 26.2], z: 32.4, rotY: Math.PI },
+    { xs: [-8.8, 3.0, 14.8, 26.2], z: 41.8, rotY: 0 },
+    { xs: [-8.8, 3.0, 14.8, 26.2], z: 50.8, rotY: 0 },
     // East-South (x in [44.0, 83.4], z in [25.8, 57.2])
-    { xs: [49.2, 59.4, 69.6, 79.4], z: 32.0, rotY: Math.PI },
-    { xs: [49.2, 59.4, 69.6, 79.4], z: 41.5, rotY: -Math.PI / 2 },
-    { xs: [49.2, 59.4, 69.6, 79.4], z: 51.0, rotY: 0 },
+    { xs: [51.2, 63.2, 75.2], z: 32.4, rotY: Math.PI },
+    { xs: [51.2, 63.2, 75.2], z: 41.8, rotY: Math.PI },
+    { xs: [51.2, 63.2, 75.2], z: 50.8, rotY: 0 },
     // North-Center (x in [-15.8, 33.6], z in [-59.2, -24.5])
-    { xs: [-10.5, 0.5, 11.5, 22.5, 30.5], z: -31.0, rotY: 0 },
-    { xs: [-10.5, 0.5, 11.5, 22.5, 30.5], z: -41.5, rotY: Math.PI },
-    { xs: [-10.5, 0.5, 11.5, 22.5, 30.5], z: -52.0, rotY: Math.PI },
-    // Outer West & East residential extensions
-    { xs: [-98.0, -87.0, -79.0], z: -8.6, rotY: Math.PI },
-    { xs: [-98.0, -87.0, -79.0], z: 7.4, rotY: 0 },
-    { xs: [-98.0, -87.0, -79.0], z: 33.0, rotY: Math.PI },
-    { xs: [-98.0, -87.0, -79.0], z: 50.0, rotY: 0 },
-    { xs: [97.5, 108.5, 119.5], z: -8.6, rotY: Math.PI },
-    { xs: [97.5, 108.5, 119.5], z: 7.4, rotY: 0 },
-    { xs: [97.5, 108.5, 119.5], z: 33.0, rotY: Math.PI },
-    { xs: [97.5, 108.5, 119.5], z: 50.0, rotY: 0 },
+    { xs: [-8.8, 3.0, 14.8, 26.2], z: -31.2, rotY: 0 },
+    { xs: [-8.8, 3.0, 14.8, 26.2], z: -41.6, rotY: 0 },
+    { xs: [-8.8, 3.0, 14.8, 26.2], z: -52.0, rotY: Math.PI },
+    // Outer West & East residential extensions (bem afastadas das avenidas x = -72 e x = 88)
+    { xs: [-107.0, -95.2, -83.8], z: -8.2, rotY: Math.PI },
+    { xs: [-107.0, -95.2, -83.8], z: 7.4, rotY: 0 },
+    { xs: [-107.0, -95.2, -83.8], z: 32.6, rotY: Math.PI },
+    { xs: [-107.0, -95.2, -83.8], z: 50.2, rotY: 0 },
+    { xs: [100.0, 111.8, 123.6], z: -8.2, rotY: Math.PI },
+    { xs: [100.0, 111.8, 123.6], z: 7.4, rotY: 0 },
+    { xs: [100.0, 111.8, 123.6], z: 32.6, rotY: Math.PI },
+    { xs: [100.0, 111.8, 123.6], z: 50.2, rotY: 0 },
   ];
+
+  const centralBlockBox: Box2D = { xMin: -16.2, xMax: 34.0, zMin: -15.0, zMax: 14.2 };
 
   for (const row of residentialRows) {
     for (const baseX of row.xs) {
-      const x = baseX + (rng() - 0.5) * 0.9;
-      const z = row.z + (rng() - 0.5) * 0.7;
-      const w = 6.6 + rng() * 1.8;
-      const h = 3.4 + rng() * 2.2;
-      const d = 6.0 + rng() * 1.6;
-      const box = fromCenterSize(x, z, w, d);
+      const x = baseX + (rng() - 0.5) * 0.6;
+      const z = row.z + (rng() - 0.5) * 0.5;
+      const w = 6.2 + rng() * 1.4;
+      const h = 3.4 + rng() * 2.0;
+      const d = 5.6 + rng() * 1.2;
+      // Footprint real considerando rotação + beiral do telhado 2 águas (1.12x)
+      const box = fromCenterSize(x, z, w * 1.12, d * 1.12, row.rotY);
 
-      if (boxesOverlap(box, cornerShopBox, 0.5)) continue;
-      if (avenueBoxes.some((av) => boxesOverlap(box, av, 1.6))) continue;
-      if (lowHouseBoxes.some((hb) => boxesOverlap(box, hb, 2.0))) continue;
+      if (boxesOverlap(box, cornerShopBox, 1.4)) continue;
+      if (boxesOverlap(box, centralBlockBox, 1.4)) continue;
+      if (avenueBoxes.some((av) => boxesOverlap(box, av, 2.2))) continue;
+      if (lowHouseBoxes.some((hb) => boxesOverlap(box, hb, 2.2))) continue;
 
       lowHouses.push({ x, z, w, h, d, rotY: row.rotY });
       lowHouseBoxes.push(box);
@@ -270,7 +301,7 @@ export function buildUrbanDenseAT(
   lowHouses.forEach((lh, idx) => {
     dummy.position.set(lh.x, 0.095, lh.z);
     dummy.rotation.set(0, lh.rotY, 0);
-    dummy.scale.set(lh.w + 2.4, 0.03, lh.d + 2.6);
+    dummy.scale.set(lh.w + 1.4, 0.03, lh.d + 1.4);
     dummy.updateMatrix();
     lowYards.setMatrixAt(idx, dummy.matrix);
 
@@ -328,9 +359,10 @@ export function buildUrbanDenseAT(
 
   const canPlaceSkyline = (x: number, z: number, w: number, d: number): boolean => {
     const candBox = fromCenterSize(x, z, w, d);
-    if (avenueBoxes.some((av) => boxesOverlap(candBox, av, 3.2))) return false;
-    if (skylineNoBuildZones.some((nb) => boxesOverlap(candBox, nb, 3.5))) return false;
-    if (skylineBoxes.some((sb) => boxesOverlap(candBox, sb, 7.0))) return false;
+    if (avenueBoxes.some((av) => boxesOverlap(candBox, av, 2.4))) return false;
+    if (skylineNoBuildZones.some((nb) => boxesOverlap(candBox, nb, 2.5))) return false;
+    if (lowHouseBoxes.some((hb) => boxesOverlap(candBox, hb, 3.2))) return false;
+    if (skylineBoxes.some((sb) => boxesOverlap(candBox, sb, 3.0))) return false;
     return true;
   };
 
@@ -342,64 +374,86 @@ export function buildUrbanDenseAT(
   };
 
   // Dois prédios-âncora específicos para sustentar as 2 torres repetidoras rooftop em lados opostos (fora das avenidas)
-  const westHost = { x: -88, z: -44, w: 16, h: 24, d: 14 };
-  const eastHost = { x: 104, z: -44, w: 16, h: 22, d: 14 };
+  const westHost = { x: -88, z: -42, w: 14, h: 26, d: 13 };
+  const eastHost = { x: 104, z: -42, w: 14, h: 24, d: 13 };
   pushSkyline({ ...westHost, commercial: false, tint: skyTints[0] });
   pushSkyline({ ...eastHost, commercial: true, tint: skyTints[1] });
 
-  // 4 prédios comerciais médios nas duas quadras comerciais do norte (sem casas)
-  const midCommercialAnchors: Array<{ x: number; z: number }> = [
-    { x: -56, z: -42 },
-    { x: -37, z: -42 },
-    { x: 54, z: -42 },
-    { x: 73, z: -42 },
+  // Condomínios Verticais Organizados (múltiplas torres agrupadas dentro de quadras muradas e pavimentadas!)
+  const condoTowerClusters: Array<{
+    x: number;
+    z: number;
+    w: number;
+    h: number;
+    d: number;
+    comm: boolean;
+  }> = [
+    // Condomínio Comercial Oeste (z = -42, x in [-66, -27]) — 3 torres juntas
+    { x: -57, z: -49, w: 12, h: 24, d: 11, comm: true },
+    { x: -37, z: -49, w: 12, h: 29, d: 11, comm: false },
+    { x: -47, z: -33, w: 14, h: 21, d: 10, comm: true },
+    // Condomínio Comercial Leste (z = -42, x in [44.5, 82.5]) — 3 torres juntas
+    { x: 54, z: -49, w: 12, h: 26, d: 11, comm: false },
+    { x: 73, z: -49, w: 12, h: 31, d: 11, comm: true },
+    { x: 63, z: -33, w: 14, h: 22, d: 10, comm: true },
+    // Torres vizinhas aos hosts oeste/leste (formando duplas de condomínio)
+    { x: -105, z: -42, w: 12, h: 22, d: 12, comm: true },
+    { x: 121, z: -42, w: 12, h: 28, d: 12, comm: false },
+    // Condomínio Vertical Noroeste (z = -85.5, x in [-112, -78]) — 3 torres juntas
+    { x: -105, z: -93, w: 12, h: 30, d: 11, comm: false },
+    { x: -87, z: -93, w: 12, h: 35, d: 11, comm: true },
+    { x: -96, z: -77, w: 13, h: 25, d: 10, comm: false },
+    // Condomínio Vertical Norte-Oeste (z = -85.5, x in [-66, -27]) — 4 torres juntas
+    { x: -57, z: -93, w: 12, h: 34, d: 11, comm: true },
+    { x: -37, z: -93, w: 12, h: 40, d: 11, comm: false },
+    { x: -57, z: -77, w: 12, h: 27, d: 10, comm: false },
+    { x: -37, z: -77, w: 12, h: 31, d: 10, comm: true },
+    // Condomínio Vertical Norte-Centro (z = -85.5, x in [-15, 33]) — 4 torres altas juntas
+    { x: -6, z: -93, w: 13, h: 38, d: 11, comm: true },
+    { x: 12, z: -93, w: 13, h: 46, d: 11, comm: false },
+    { x: 26, z: -85, w: 11, h: 34, d: 13, comm: true },
+    { x: 2, z: -77, w: 14, h: 30, d: 10, comm: false },
+    // Condomínio Vertical Norte-Leste (z = -85.5, x in [44.5, 82.5]) — 4 torres juntas
+    { x: 54, z: -93, w: 12, h: 42, d: 11, comm: false },
+    { x: 73, z: -93, w: 12, h: 36, d: 11, comm: true },
+    { x: 54, z: -77, w: 12, h: 29, d: 10, comm: true },
+    { x: 73, z: -77, w: 12, h: 33, d: 10, comm: false },
+    // Condomínio Vertical Nordeste (z = -85.5, x in [93.5, 127]) — 3 torres juntas
+    { x: 103, z: -93, w: 12, h: 36, d: 11, comm: true },
+    { x: 121, z: -93, w: 12, h: 31, d: 11, comm: false },
+    { x: 112, z: -77, w: 13, h: 26, d: 10, comm: false },
   ];
-  for (const anchor of midCommercialAnchors) {
+
+  for (const t of condoTowerClusters) {
     pushSkyline({
-      x: anchor.x,
-      z: anchor.z,
-      w: 12 + rng() * 2,
-      h: 19 + rng() * 7,
-      d: 12 + rng() * 2,
-      commercial: true,
+      x: t.x,
+      z: t.z,
+      w: t.w,
+      h: t.h,
+      d: t.d,
+      commercial: t.comm,
       tint: skyTints[Math.floor(rng() * skyTints.length)],
     });
   }
 
-  // 18 edifícios externos em 2 anéis bem espaçados (total ~24 prédios)
-  const rings: Array<{ rMin: number; rMax: number; count: number; hMin: number; hMax: number }> = [
-    { rMin: 82, rMax: 112, count: 8, hMin: 20, hMax: 32 },
-    { rMin: 112, rMax: 150, count: 10, hMin: 26, hMax: 48 },
+  // Muros perimetrais + portarias transformando os conjuntos de prédios e casas em condomínios fechados
+  const atCondos: CondoWallRect[] = [
+    // 5 Condomínios Verticais ao Norte (entre z = -64 e Perimetral Norte z = -107)
+    { xMin: -113.5, xMax: -78.5, zMin: -100.8, zMax: -70.2, gateSide: 'S', height: 2.4, withGatehouse: true },
+    { xMin: -66.0, xMax: -27.0, zMin: -100.8, zMax: -70.2, gateSide: 'S', height: 2.4, withGatehouse: true },
+    { xMin: -15.0, xMax: 33.0, zMin: -100.8, zMax: -70.2, gateSide: 'S', height: 2.4, withGatehouse: true },
+    { xMin: 44.6, xMax: 82.2, zMin: -100.8, zMax: -70.2, gateSide: 'S', height: 2.4, withGatehouse: true },
+    { xMin: 94.5, xMax: 129.5, zMin: -100.8, zMax: -70.2, gateSide: 'S', height: 2.4, withGatehouse: true },
+    // 2 Condomínios Comerciais intermediários (z = -42)
+    { xMin: -66.0, xMax: -27.0, zMin: -58.2, zMax: -25.2, gateSide: 'S', height: 2.3, withGatehouse: true },
+    { xMin: 44.6, xMax: 82.2, zMin: -58.2, zMax: -25.2, gateSide: 'S', height: 2.3, withGatehouse: true },
+    // Condomínios de Casas fechados (muros + guaritas)
+    { xMin: -15.0, xMax: 33.0, zMin: -58.2, zMax: -25.2, gateSide: 'S', height: 2.1, withGatehouse: true },
+    { xMin: -66.0, xMax: -27.0, zMin: 26.4, zMax: 56.0, gateSide: 'N', height: 2.1, withGatehouse: true },
+    { xMin: 44.6, xMax: 82.2, zMin: 26.4, zMax: 56.0, gateSide: 'N', height: 2.1, withGatehouse: true },
+    { xMin: 44.6, xMax: 82.2, zMin: -13.8, zMax: 13.2, gateSide: 'S', height: 2.0 },
   ];
-
-  for (const ring of rings) {
-    let placed = 0;
-    let tries = 0;
-    while (placed < ring.count && tries < ring.count * 24) {
-      tries++;
-      const ang = -Math.PI * 1.08 + rng() * (Math.PI * 1.3);
-      const rad = ring.rMin + rng() * (ring.rMax - ring.rMin);
-      const x = Math.max(-148, Math.min(152, 8 + Math.cos(ang) * rad));
-      const z = Math.max(-142, Math.min(46, Math.sin(ang) * rad));
-
-      const w = 11 + rng() * 8;
-      const d = 10 + rng() * 8;
-      const h = ring.hMin + rng() * (ring.hMax - ring.hMin);
-      if (
-        pushSkyline({
-          x,
-          z,
-          w,
-          h,
-          d,
-          commercial: rng() < 0.5,
-          tint: skyTints[Math.floor(rng() * skyTints.length)],
-        })
-      ) {
-        placed++;
-      }
-    }
-  }
+  root.add(buildCondominiumWalls(pbr, atCondos, disposables));
 
   // Separa em 2 InstancedMesh (residencial vs comercial vidro/concreto) + 1 InstancedMesh de casas de máquinas no topo
   [false, true].forEach((isComm) => {

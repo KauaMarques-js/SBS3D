@@ -284,6 +284,170 @@ export function buildUrbanStreetProps(
   return propGroup;
 }
 
+export interface CondoWallRect {
+  xMin: number;
+  xMax: number;
+  zMin: number;
+  zMax: number;
+  /** Lado onde fica o portão de entrada do condomínio */
+  gateSide: 'N' | 'S' | 'E' | 'W';
+  /** Altura do muro (padrão 2.1m para casas, 2.4m para condomínios de prédios) */
+  height?: number;
+  /** Inclui uma pequena guarita ao lado do portão */
+  withGatehouse?: boolean;
+}
+
+/**
+ * Constrói muros perimetrais de condomínio + pilares de entrada + guaritas compactas
+ * em apenas 2 InstancedMesh (pbr.crStucco + pbr.concreteDark), 100% leve e sem criar texturas novas.
+ */
+export function buildCondominiumWalls(
+  pbr: PBRLibrary,
+  rects: CondoWallRect[],
+  disposables: Array<{ dispose(): void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'CondominiumWalls';
+  if (rects.length === 0) return g;
+
+  interface BoxSpec {
+    x: number;
+    y: number;
+    z: number;
+    w: number;
+    h: number;
+    d: number;
+  }
+
+  const stuccoBoxes: BoxSpec[] = [];
+  const trimBoxes: BoxSpec[] = [];
+
+  const wallT = 0.28;
+  const gateW = 6.2;
+
+  for (const r of rects) {
+    const h = r.height ?? 2.1;
+    const cx = (r.xMin + r.xMax) * 0.5;
+    const cz = (r.zMin + r.zMax) * 0.5;
+    const spanX = r.xMax - r.xMin;
+    const spanZ = r.zMax - r.zMin;
+    if (spanX < 10 || spanZ < 10) continue;
+
+    const addSegX = (x1: number, x2: number, z: number) => {
+      const len = x2 - x1;
+      if (len <= 0.4) return;
+      const mx = (x1 + x2) * 0.5;
+      stuccoBoxes.push({ x: mx, y: h * 0.5 + 0.08, z, w: len, h, d: wallT });
+      trimBoxes.push({ x: mx, y: h + 0.14, z, w: len + 0.04, h: 0.12, d: wallT + 0.08 });
+    };
+
+    const addSegZ = (z1: number, z2: number, x: number) => {
+      const len = z2 - z1;
+      if (len <= 0.4) return;
+      const mz = (z1 + z2) * 0.5;
+      stuccoBoxes.push({ x, y: h * 0.5 + 0.08, z: mz, w: wallT, h, d: len });
+      trimBoxes.push({ x, y: h + 0.14, z: mz, w: wallT + 0.08, h: 0.12, d: len + 0.04 });
+    };
+
+    const addPillar = (x: number, z: number) => {
+      const ph = h + 0.42;
+      trimBoxes.push({ x, y: ph * 0.5 + 0.08, z, w: 0.52, h: ph, d: 0.52 });
+    };
+
+    // Parede Norte (zMin)
+    if (r.gateSide === 'N') {
+      addSegX(r.xMin, cx - gateW * 0.5, r.zMin);
+      addSegX(cx + gateW * 0.5, r.xMax, r.zMin);
+      addPillar(cx - gateW * 0.5, r.zMin);
+      addPillar(cx + gateW * 0.5, r.zMin);
+      if (r.withGatehouse) {
+        stuccoBoxes.push({ x: cx - gateW * 0.5 - 1.5, y: 1.58, z: r.zMin + 1.2, w: 2.6, h: 3.0, d: 2.2 });
+        trimBoxes.push({ x: cx - gateW * 0.5 - 1.5, y: 3.16, z: r.zMin + 1.2, w: 3.0, h: 0.2, d: 2.6 });
+      }
+    } else {
+      addSegX(r.xMin, r.xMax, r.zMin);
+    }
+
+    // Parede Sul (zMax)
+    if (r.gateSide === 'S') {
+      addSegX(r.xMin, cx - gateW * 0.5, r.zMax);
+      addSegX(cx + gateW * 0.5, r.xMax, r.zMax);
+      addPillar(cx - gateW * 0.5, r.zMax);
+      addPillar(cx + gateW * 0.5, r.zMax);
+      if (r.withGatehouse) {
+        stuccoBoxes.push({ x: cx - gateW * 0.5 - 1.5, y: 1.58, z: r.zMax - 1.2, w: 2.6, h: 3.0, d: 2.2 });
+        trimBoxes.push({ x: cx - gateW * 0.5 - 1.5, y: 3.16, z: r.zMax - 1.2, w: 3.0, h: 0.2, d: 2.6 });
+      }
+    } else {
+      addSegX(r.xMin, r.xMax, r.zMax);
+    }
+
+    // Parede Oeste (xMin)
+    if (r.gateSide === 'W') {
+      addSegZ(r.zMin, cz - gateW * 0.5, r.xMin);
+      addSegZ(cz + gateW * 0.5, r.zMax, r.xMin);
+      addPillar(r.xMin, cz - gateW * 0.5);
+      addPillar(r.xMin, cz + gateW * 0.5);
+    } else {
+      addSegZ(r.zMin, r.zMax, r.xMin);
+    }
+
+    // Parede Leste (xMax)
+    if (r.gateSide === 'E') {
+      addSegZ(r.zMin, cz - gateW * 0.5, r.xMax);
+      addSegZ(cz + gateW * 0.5, r.zMax, r.xMax);
+      addPillar(r.xMax, cz - gateW * 0.5);
+      addPillar(r.xMax, cz + gateW * 0.5);
+    } else {
+      addSegZ(r.zMin, r.zMax, r.xMax);
+    }
+
+    // Pilares de canto
+    addPillar(r.xMin, r.zMin);
+    addPillar(r.xMax, r.zMin);
+    addPillar(r.xMin, r.zMax);
+    addPillar(r.xMax, r.zMax);
+  }
+
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  disposables.push(unitBox);
+  const dummy = new THREE.Object3D();
+
+  if (stuccoBoxes.length > 0) {
+    const wallMesh = new THREE.InstancedMesh(unitBox, pbr.crStucco, stuccoBoxes.length);
+    wallMesh.castShadow = false;
+    wallMesh.receiveShadow = true;
+    stuccoBoxes.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      wallMesh.setMatrixAt(i, dummy.matrix);
+    });
+    wallMesh.computeBoundingSphere();
+    lockStatic(wallMesh);
+    g.add(wallMesh);
+  }
+
+  if (trimBoxes.length > 0) {
+    const trimMesh = new THREE.InstancedMesh(unitBox, pbr.concreteDark, trimBoxes.length);
+    trimMesh.castShadow = false;
+    trimMesh.receiveShadow = true;
+    trimBoxes.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      trimMesh.setMatrixAt(i, dummy.matrix);
+    });
+    trimMesh.computeBoundingSphere();
+    lockStatic(trimMesh);
+    g.add(trimMesh);
+  }
+
+  return g;
+}
+
 /**
  * AMBIENTE MT — BAIRRO METROPOLITANO MENOS DENSO (VILA) + CR
  * Referência: `refs/conceito-mt-bairro.jpg`.
@@ -316,10 +480,13 @@ export function buildUrbanSuburbMT(
     const z = gPos.getZ(i);
     const dist = Math.hypot(x, z);
     const hDist = Math.hypot(x - remoteHillCenter.x, z - remoteHillCenter.y);
-    const remoteHill = Math.pow(Math.max(0, 1 - hDist / 44), 1.8) * 11.5;
-    const farHills =
-      THREE.MathUtils.smoothstep(dist, 105, 185) *
-      (4.5 + Math.sin(x * 0.03) * Math.cos(z * 0.025) * 4.0);
+    const remoteHill = includeRemoteTowers
+      ? Math.pow(Math.max(0, 1 - hDist / 44), 1.8) * 11.5
+      : 0;
+    const farHills = includeRemoteTowers
+      ? THREE.MathUtils.smoothstep(dist, 105, 185) *
+        (4.5 + Math.sin(x * 0.03) * Math.cos(z * 0.025) * 4.0)
+      : 0;
     gPos.setY(i, remoteHill + farHills);
 
     tmpCol.copy(colUrbanGrass);
@@ -356,13 +523,19 @@ export function buildUrbanSuburbMT(
   };
 
   // Avenida frontal (+Z = 19.5), rua traseira (-Z = -19.5) e ruas transversais
-  addRoad(0, 19.5, 9.4, 340, true);
-  addRoad(0, -19.5, 8.2, 340, true);
-  addRoad(0, 62.0, 8.0, 320, true);
-  addRoad(-20.5, 0, 8.6, 300, false);
-  addRoad(38.5, 0, 8.6, 300, false);
-  addRoad(-68.0, 0, 7.6, 260, false);
-  addRoad(86.0, 0, 7.6, 260, false);
+  // No chunk unificado (!includeRemoteTowers), todas as ruas fecham limpas na Perimetral Oeste (local x = -114), Centro (local x = +139), Norte (z = -107) e Sul (z = +62)
+  const ewLen = includeRemoteTowers ? 340 : 254;
+  const ewCenterX = includeRemoteTowers ? 0 : 12.5;
+  const nsLen = includeRemoteTowers ? 300 : 176;
+  const nsCenterZ = includeRemoteTowers ? 0 : -22.5;
+  const nsOuterLen = includeRemoteTowers ? 260 : 176;
+  addRoad(ewCenterX, 19.5, 9.4, ewLen, true);
+  addRoad(ewCenterX, -19.5, 8.2, ewLen, true);
+  addRoad(ewCenterX, 62.0, 8.0, includeRemoteTowers ? 320 : 254, true);
+  addRoad(-20.5, nsCenterZ, 8.6, nsLen, false);
+  addRoad(38.5, nsCenterZ, 8.6, nsLen, false);
+  addRoad(-68.0, nsCenterZ, 7.6, nsOuterLen, false);
+  addRoad(86.0, nsCenterZ, 7.6, nsOuterLen, false);
 
   // Calçadas de concreto nas quadras centrais (topo em y = 0.08: acima do asfalto 0.055 e abaixo dos pátios 0.118)
   const addSidewalk = (cx: number, cz: number, w: number, d: number) => {
@@ -374,13 +547,24 @@ export function buildUrbanSuburbMT(
     lockStatic(sMesh);
     root.add(sMesh);
   };
-  // Quadra central (SBS + Força) e quadras vizinhas imediatas
+  // Quadra central (SBS + Força) e todas as quadras residenciais (zero casa sobre grama solta)
   addSidewalk(9.0, 0.0, 50.0, 30.0);
   addSidewalk(-44.0, 0.0, 38.5, 30.0);
   addSidewalk(62.2, 0.0, 39.0, 30.0);
   addSidewalk(9.0, 40.8, 50.0, 33.0);
   addSidewalk(-44.0, 40.8, 38.5, 33.0);
   addSidewalk(62.2, 40.8, 39.0, 33.0);
+  // Quadras norte (-Z: entre z = -64 e z = -19.5)
+  addSidewalk(9.0, -41.5, 50.0, 35.0);
+  addSidewalk(-44.0, -41.5, 38.5, 35.0);
+  addSidewalk(62.2, -41.5, 39.0, 35.0);
+  // Quadras periféricas oeste (x < -71.8) e leste (x > 89.8)
+  addSidewalk(-91.5, 0.0, 37.0, 30.0);
+  addSidewalk(-91.5, 40.8, 37.0, 33.0);
+  addSidewalk(-91.5, -41.5, 37.0, 35.0);
+  addSidewalk(109.5, 0.0, 37.0, 30.0);
+  addSidewalk(109.5, 40.8, 37.0, 33.0);
+  addSidewalk(109.5, -41.5, 37.0, 35.0);
 
   // Faixas de pedestre nos cruzamentos principais (sempre atravessando 100% da largura da via!)
   const addCrosswalk = (x: number, z: number, roadWidth: number, stripeLen: number, acrossZ: boolean) => {
@@ -423,10 +607,48 @@ export function buildUrbanSuburbMT(
   lockStatic(cornerShop);
   root.add(cornerShop);
 
-  // 5. Casas Térreas e Sobrados Simples em InstancedMesh (3 estilos de fachada + telhados 2 águas)
+  // 5. Casas Térreas e Sobrados Organizados em Quadras (alinhadas às ruas, ZERO invasão de via ou sobreposição)
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
   const gableGeo = createGableRoofGeometry();
   disposables.push(unitBoxGeo, gableGeo);
+
+  interface Box2D {
+    xMin: number;
+    xMax: number;
+    zMin: number;
+    zMax: number;
+  }
+
+  const houseFootprintBox = (x: number, z: number, w: number, d: number, rotY: number): Box2D => {
+    const swapped = Math.abs(Math.sin(rotY)) > 0.5;
+    const effW = (swapped ? d : w) * 1.12; // inclui beiral completo do telhado 2 águas
+    const effD = (swapped ? w : d) * 1.12;
+    return {
+      xMin: x - effW * 0.5,
+      xMax: x + effW * 0.5,
+      zMin: z - effD * 0.5,
+      zMax: z + effD * 0.5,
+    };
+  };
+
+  const boxesOverlap = (a: Box2D, b: Box2D, pad = 0): boolean =>
+    a.xMin - pad < b.xMax &&
+    a.xMax + pad > b.xMin &&
+    a.zMin - pad < b.zMax &&
+    a.zMax + pad > b.zMin;
+
+  // Caixas exatas de todas as ruas, comércio de esquina e quadra central (SBS + CBMT)
+  const roadBoxes: Box2D[] = [
+    { xMin: -175, xMax: 175, zMin: 14.8, zMax: 24.2 },   // Rua frontal z = 19.5 (w = 9.4)
+    { xMin: -175, xMax: 175, zMin: -23.6, zMax: -15.4 }, // Rua traseira z = -19.5 (w = 8.2)
+    { xMin: -165, xMax: 165, zMin: 58.0, zMax: 66.0 },   // Rua sul z = 62.0 (w = 8.0)
+    { xMin: -24.8, xMax: -16.2, zMin: -155, zMax: 155 }, // Transversal oeste x = -20.5 (w = 8.6)
+    { xMin: 34.2, xMax: 42.8, zMin: -155, zMax: 155 },   // Transversal leste x = 38.5 (w = 8.6)
+    { xMin: -71.8, xMax: -64.2, zMin: -135, zMax: 135 }, // Periférica oeste x = -68.0 (w = 7.6)
+    { xMin: 82.2, xMax: 89.8, zMin: -135, zMax: 135 },   // Periférica leste x = 86.0 (w = 7.6)
+  ];
+  const cornerShopBox: Box2D = { xMin: -35.6, xMax: -25.4, zMin: 5.8, zMax: 13.8 };
+  const centralLotBox: Box2D = { xMin: -16.2, xMax: 34.2, zMin: -15.4, zMax: 14.8 };
 
   interface HouseEntry {
     x: number;
@@ -440,44 +662,80 @@ export function buildUrbanSuburbMT(
   }
 
   const houses: HouseEntry[] = [];
-  const blockDefs: Array<{ x0: number; x1: number; z0: number; z1: number; density: number }> = [
-    // Quadra oeste da SBS
-    { x0: -60, x1: -27, z0: -12, z1: 12, density: 1 },
-    // Quadra leste do CR
-    { x0: 45, x1: 80, z0: -12, z1: 12, density: 1 },
-    // Quadras ao sul (em frente à avenida)
-    { x0: -60, x1: -27, z0: 27, z1: 56, density: 1 },
-    { x0: -13, x1: 32, z0: 28, z1: 56, density: 0.94 },
-    { x0: 45, x1: 80, z0: 27, z1: 56, density: 1 },
-    // Quadras ao fundo (-Z) criando profundidade de bairro
-    { x0: -60, x1: -27, z0: -56, z1: -26, density: 1 },
-    { x0: -13, x1: 32, z0: -56, z1: -26, density: 1 },
-    { x0: 45, x1: 82, z0: -56, z1: -26, density: 1 },
-    // Expansão periférica oeste e leste para adensar o bairro MT
-    { x0: -102, x1: -76, z0: -48, z1: 48, density: 0.92 },
-    { x0: 93, x1: 124, z0: -48, z1: 48, density: 0.92 },
+  const houseBoxes: Box2D[] = [];
+
+  // Fileiras residenciais organizadas por quadra, sempre de frente para a rua mais próxima
+  const residentialRows: Array<{ xs: number[]; z: number; rotY: number }> = [
+    // Quadra Oeste-Centro (x: -64.2 .. -24.8, z: -15.4 .. 14.8)
+    { xs: [-58.5, -47.5, -36.5], z: -8.6, rotY: Math.PI },
+    { xs: [-58.5, -47.5], z: 8.0, rotY: 0 },
+    // Quadra Leste-Centro (x: 42.8 .. 82.2, z: -15.4 .. 14.8)
+    { xs: [49.5, 61.0, 72.5], z: -8.6, rotY: Math.PI },
+    { xs: [49.5, 61.0, 72.5], z: 8.0, rotY: 0 },
+    // Quadra Oeste-Sul (x: -64.2 .. -24.8, z: 24.2 .. 58.0)
+    { xs: [-58.5, -47.5, -36.5], z: 31.2, rotY: Math.PI },
+    { xs: [-58.5, -47.5, -36.5], z: 41.4, rotY: Math.PI },
+    { xs: [-58.5, -47.5, -36.5], z: 51.2, rotY: 0 },
+    // Quadra Centro-Sul (x: -16.2 .. 34.2, z: 24.2 .. 58.0) — recuo central livre para a câmera hero
+    { xs: [-9.8, 1.5, 25.5], z: 31.2, rotY: Math.PI },
+    { xs: [-9.8, 2.0, 14.0, 26.0], z: 41.4, rotY: 0 },
+    { xs: [-9.8, 2.0, 14.0, 26.0], z: 51.2, rotY: 0 },
+    // Quadra Leste-Sul (x: 42.8 .. 82.2, z: 24.2 .. 58.0)
+    { xs: [49.5, 61.0, 72.5], z: 31.2, rotY: Math.PI },
+    { xs: [49.5, 61.0, 72.5], z: 41.4, rotY: Math.PI },
+    { xs: [49.5, 61.0, 72.5], z: 51.2, rotY: 0 },
+    // Quadras ao Fundo Norte (-Z: -58 .. -23.6)
+    { xs: [-58.5, -47.5, -36.5], z: -30.8, rotY: 0 },
+    { xs: [-58.5, -47.5, -36.5], z: -41.4, rotY: 0 },
+    { xs: [-58.5, -47.5, -36.5], z: -51.8, rotY: Math.PI },
+    { xs: [-9.8, 2.0, 14.0, 26.0], z: -30.8, rotY: 0 },
+    { xs: [-9.8, 2.0, 14.0, 26.0], z: -41.4, rotY: 0 },
+    { xs: [-9.8, 2.0, 14.0, 26.0], z: -51.8, rotY: Math.PI },
+    { xs: [49.5, 61.0, 72.5], z: -30.8, rotY: 0 },
+    { xs: [49.5, 61.0, 72.5], z: -41.4, rotY: 0 },
+    { xs: [49.5, 61.0, 72.5], z: -51.8, rotY: Math.PI },
+    // Expansão periférica Oeste (x < -71.8) — dividida por quadra, sem nunca cruzar as vias!
+    { xs: [-102.0, -90.5, -79.0], z: -42.0, rotY: 0 },
+    { xs: [-102.0, -90.5, -79.0], z: -30.8, rotY: 0 },
+    { xs: [-102.0, -90.5, -79.0], z: -8.6, rotY: Math.PI },
+    { xs: [-102.0, -90.5, -79.0], z: 8.0, rotY: 0 },
+    { xs: [-102.0, -90.5, -79.0], z: 31.2, rotY: Math.PI },
+    { xs: [-102.0, -90.5, -79.0], z: 42.0, rotY: 0 },
+    // Expansão periférica Leste (x > 89.8) — dividida por quadra, sem nunca cruzar as vias!
+    { xs: [97.0, 108.5, 120.0], z: -42.0, rotY: 0 },
+    { xs: [97.0, 108.5, 120.0], z: -30.8, rotY: 0 },
+    { xs: [97.0, 108.5, 120.0], z: -8.6, rotY: Math.PI },
+    { xs: [97.0, 108.5, 120.0], z: 8.0, rotY: 0 },
+    { xs: [97.0, 108.5, 120.0], z: 31.2, rotY: Math.PI },
+    { xs: [97.0, 108.5, 120.0], z: 42.0, rotY: 0 },
   ];
 
-  for (const blk of blockDefs) {
-    for (let x = blk.x0; x <= blk.x1; x += 10.6) {
-      for (let z = blk.z0; z <= blk.z1; z += 10.2) {
-        if (rng() > blk.density) continue;
-        // Pequeno recuo na entrada frontal da estação para visada limpa
-        if (x > 4 && x < 18 && z > 27 && z < 35) continue;
-        const jx = x + (rng() - 0.5) * 1.6;
-        const jz = z + (rng() - 0.5) * 1.6;
-        const isSobrado = rng() < 0.3;
-        houses.push({
-          x: jx,
-          z: jz,
-          w: 6.4 + rng() * 2.8,
-          h: isSobrado ? 5.6 + rng() * 1.1 : 3.2 + rng() * 0.7,
-          d: 6.0 + rng() * 2.6,
-          rotY: (Math.floor(rng() * 4) * Math.PI) / 2,
-          style: Math.floor(rng() * 3) as 0 | 1 | 2,
-          clayRoof: rng() < 0.68,
-        });
-      }
+  for (const row of residentialRows) {
+    for (const baseX of row.xs) {
+      const x = baseX + (rng() - 0.5) * 0.65;
+      const z = row.z + (rng() - 0.5) * 0.55;
+      const w = 6.2 + rng() * 1.6;
+      const d = 5.6 + rng() * 1.3;
+      const isSobrado = rng() < 0.28;
+      const h = isSobrado ? 5.5 + rng() * 1.0 : 3.2 + rng() * 0.65;
+      const box = houseFootprintBox(x, z, w, d, row.rotY);
+
+      if (boxesOverlap(box, cornerShopBox, 1.4)) continue;
+      if (boxesOverlap(box, centralLotBox, 1.2)) continue;
+      if (roadBoxes.some((rb) => boxesOverlap(box, rb, 2.2))) continue;
+      if (houseBoxes.some((hb) => boxesOverlap(box, hb, 2.0))) continue;
+
+      houses.push({
+        x,
+        z,
+        w,
+        h,
+        d,
+        rotY: row.rotY,
+        style: Math.floor(rng() * 3) as 0 | 1 | 2,
+        clayRoof: rng() < 0.68,
+      });
+      houseBoxes.push(box);
     }
   }
 
@@ -525,34 +783,38 @@ export function buildUrbanSuburbMT(
     root.add(roofMesh);
   });
 
-  // 6. Poucos prédios baixos/médios no horizonte distante (14 torres leves em InstancedMesh)
-  const distantTowers: Array<[number, number, number, number, number]> = [
-    [-115, -95, 11, 22, 10],
-    [-98, -110, 10, 18, 10],
-    [-46, -118, 13, 24, 11],
-    [-26, -125, 11, 19, 10],
-    [12, -128, 12, 26, 11],
-    [34, -122, 11, 21, 10],
-    [68, -115, 14, 28, 12],
-    [94, -108, 11, 20, 10],
-    [118, -92, 13, 24, 11],
-    [130, -54, 12, 19, 11],
-    [-124, -46, 11, 18, 10],
-    [-118, 42, 12, 20, 10],
-  ];
-  const distMesh = new THREE.InstancedMesh(unitBoxGeo, pbr.skylineFacadeA, distantTowers.length);
-  distMesh.castShadow = false;
-  distMesh.receiveShadow = true;
-  distantTowers.forEach(([x, z, w, h, d], idx) => {
-    dummy.position.set(x, h * 0.5 + 1.0, z);
-    dummy.rotation.set(0, (idx % 2) * (Math.PI / 2), 0);
-    dummy.scale.set(w, h, d);
-    dummy.updateMatrix();
-    distMesh.setMatrixAt(idx, dummy.matrix);
-  });
-  distMesh.computeBoundingSphere();
-  lockStatic(distMesh);
-  root.add(distMesh);
+  // 6. Poucos prédios baixos/médios no horizonte distante (apenas no modo isolado; no chunk unificado o CityConnectorInfill popula sem invadir ruas)
+  const distantTowers: Array<[number, number, number, number, number]> = includeRemoteTowers
+    ? [
+        [-115, -95, 11, 22, 10],
+        [-98, -110, 10, 18, 10],
+        [-46, -118, 13, 24, 11],
+        [-26, -125, 11, 19, 10],
+        [12, -128, 12, 26, 11],
+        [34, -122, 11, 21, 10],
+        [68, -115, 14, 28, 12],
+        [94, -108, 11, 20, 10],
+        [118, -92, 13, 24, 11],
+        [130, -54, 12, 19, 11],
+        [-124, -46, 11, 18, 10],
+        [-118, 42, 12, 20, 10],
+      ]
+    : [];
+  if (distantTowers.length > 0) {
+    const distMesh = new THREE.InstancedMesh(unitBoxGeo, pbr.skylineFacadeA, distantTowers.length);
+    distMesh.castShadow = false;
+    distMesh.receiveShadow = true;
+    distantTowers.forEach(([x, z, w, h, d], idx) => {
+      dummy.position.set(x, h * 0.5 + 1.0, z);
+      dummy.rotation.set(0, (idx % 2) * (Math.PI / 2), 0);
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      distMesh.setMatrixAt(idx, dummy.matrix);
+    });
+    distMesh.computeBoundingSphere();
+    lockStatic(distMesh);
+    root.add(distMesh);
+  }
 
   // 7. Postes de iluminação + lista de zonas de exclusão e árvores da BT para o bairro MT
   const exclusionZones: ExclusionZone[] = [
@@ -606,6 +868,16 @@ export function buildUrbanSuburbMT(
   }
   root.add(buildUrbanStreetProps(pbr, poleCoords, disposables));
 
+  // Condomínios fechados de casas nas quadras residenciais da MT (muros + portarias)
+  const mtCondos: CondoWallRect[] = [
+    { xMin: -63.0, xMax: -25.4, zMin: 25.0, zMax: 56.8, gateSide: 'N', height: 2.0, withGatehouse: true },
+    { xMin: 43.4, xMax: 81.4, zMin: 25.0, zMax: 56.8, gateSide: 'N', height: 2.0, withGatehouse: true },
+    { xMin: -15.4, xMax: 33.4, zMin: -58.2, zMax: -24.6, gateSide: 'S', height: 2.0, withGatehouse: true },
+    { xMin: -63.0, xMax: -25.4, zMin: -58.2, zMax: -24.6, gateSide: 'S', height: 2.0 },
+    { xMin: 43.4, xMax: 81.4, zMin: -58.2, zMax: -24.6, gateSide: 'S', height: 2.0 },
+  ];
+  root.add(buildCondominiumWalls(pbr, mtCondos, disposables));
+
   // Posições orgânicas de árvores originais da BT em áreas verdes livres (fora de asfalto/calçadas/prédios)
   const candidateTrees: Array<[number, number, number]> = [
     [-77.0, -8.0, 1.05],
@@ -640,7 +912,9 @@ export function buildUrbanSuburbMT(
   for (const [tx, tz, sc] of candidateTrees) {
     if (isPointInExclusionZones(tx, tz, exclusionZones, 1.4)) continue;
     const hDist = Math.hypot(tx - remoteHillCenter.x, tz - remoteHillCenter.y);
-    const hillY = Math.pow(Math.max(0, 1 - hDist / 44), 1.8) * 11.5;
+    const hillY = includeRemoteTowers
+      ? Math.pow(Math.max(0, 1 - hDist / 44), 1.8) * 11.5
+      : 0;
     treeSpots.push({ x: tx, y: hillY, z: tz, scale: sc });
   }
 

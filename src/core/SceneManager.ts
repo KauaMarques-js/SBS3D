@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export type FrameCallback = (elapsedSeconds: number, deltaSeconds: number) => void;
 
-const HORIZON_COLOR = new THREE.Color(0xdfeef8);
+const HORIZON_COLOR = new THREE.Color(0xc8dff2);
 const MID_SKY_COLOR = new THREE.Color(0x78b5e8);
 const ZENITH_COLOR = new THREE.Color(0x4b8fd4);
 const GROUND_BOUNCE_COLOR = new THREE.Color(0x6b704c);
@@ -81,14 +81,14 @@ function createSkyDomeMesh(
         // Gradiente atmosférico limpo: horizonte -> azul celeste -> zênite profundo
         vec3 sky;
         if (h >= 0.0) {
-          float tMid = smoothstep(0.0, 0.30, h);
+          float tMid = smoothstep(0.0, 0.36, h);
           float tTop = smoothstep(0.26, 0.90, h);
           sky = mix(uHorizonColor, uMidColor, tMid);
           sky = mix(sky, uZenithColor, tTop);
         } else {
-          // Mantém o horizonte luminoso abaixo da linha 0 para evitar faixa escura atrás das colinas
-          vec3 softGround = mix(uHorizonColor, uGroundColor, 0.28);
-          sky = mix(uHorizonColor, softGround, smoothstep(-0.02, -0.36, h));
+          // Mantém o horizonte suave abaixo da linha 0 para evitar faixa dura no horizonte
+          vec3 softGround = mix(uHorizonColor, uGroundColor, 0.22);
+          sky = mix(uHorizonColor, softGround, smoothstep(-0.01, -0.32, h));
         }
 
         // Halo solar sutil na direção da luz direcional
@@ -164,8 +164,8 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = HORIZON_COLOR.clone();
-    // Neblina atmosférica suave: 100% nítido até 95m e funde bordas/transições no horizonte luminoso até 240m
-    this.scene.fog = new THREE.Fog(HORIZON_COLOR.getHex(), 95, 240);
+    // Neblina atmosférica exponencial leve: mantém bairro e torres vizinhas legíveis sem criar parede branca
+    this.scene.fog = new THREE.FogExp2(HORIZON_COLOR.getHex(), 0.0020);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
