@@ -92,7 +92,7 @@ function createArcRibbonGeometry(): THREE.BufferGeometry {
 
 /**
  * Sistema de Comunicação Visual RF Multi-Torre (`RFSignalSystem.ts`):
- * 1. Enlace Torre ↔ Torre em Anel (BT ↔ MT ↔ AT ↔ BT): feixe tracejado azul-ciano com pulsos bidirecionais
+ * 1. Enlace Micro-ondas Torre ↔ Torre (Rádio Enlace 05: BT ↔ AT e MT ↔ AT): feixe tracejado azul-ciano com pulsos bidirecionais
  * 2. Cobertura de Área Ampla: onda circular translúcida suave expandindo a partir de cada torre
  * 3. Handover Automático Torre ↔ VTR Móvel: cada VTR conecta-se à torre mais próxima dentro do raio de cobertura
  *    com arco QuadraticBezierCurve3 in-place + anel duplo ciano no asfalto + brilho no topo da Omni
@@ -105,7 +105,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
   const timeUniforms: Array<{ value: number }> = [];
 
   // ===========================================================================
-  // 1. ENLACES MICRO-ONDAS EM ANEL (BT ↔ MT ↔ AT ↔ BT)
+  // 1. ENLACES MICRO-ONDAS TORRE ↔ TORRE (Rádio Enlace 05: BT ↔ AT e MT ↔ AT)
   // ===========================================================================
   for (let i = 0; i < config.linkPairs.length; i++) {
     const [pStart, pEnd] = config.linkPairs[i];
@@ -149,7 +149,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
           float dash = smoothstep(0.15, 0.45, sin(vUv.x * uDashFreq - uTime * 3.2) * 0.5 + 0.5);
           float pulseFwd = exp(-pow(fract(vUv.x * 2.4 - uTime * 0.42) - 0.5, 2.0) * 95.0);
           float pulseBack = exp(-pow(fract(vUv.x * 2.0 + uTime * 0.34) - 0.5, 2.0) * 85.0);
-          float endFade = smoothstep(0.0, 0.025, vUv.x) * smoothstep(1.0, 0.975, vUv.x);
+          float endFade = smoothstep(0.0, 0.002, vUv.x) * smoothstep(1.0, 0.998, vUv.x);
 
           float intensity = (0.22 + dash * 0.45 + pulseFwd * 1.15 + pulseBack * 0.85) * endFade;
           vec3 col = mix(uColorGlow, uColorCore, clamp(pulseFwd + pulseBack, 0.0, 1.0));

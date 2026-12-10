@@ -64,13 +64,17 @@ export function buildRadioEnlace(
   sharedDishGeo.rotateX(Math.PI / 2);
   sharedDishGeo.computeVertexNormals();
 
-  const dishWorldPositions: THREE.Vector3[] = [];
+  const feedAnchors: THREE.Object3D[] = [];
 
-  const mountDishUnit = (target: THREE.Vector3, sideSign: 1 | -1, yOffset: number) => {
+  const mountDishUnit = (
+    target: THREE.Vector3,
+    sideSign: 1 | -1,
+    yOffset: number,
+    mountZ = 0.28
+  ) => {
     const mountY = TOWER_LINK_MOUNT_Y + yOffset;
     const towerEdgeX = sideSign * getTowerHalfWidthAtY(mountY);
     const mastX = towerEdgeX + sideSign * 0.56;
-    const mountZ = 0.28;
 
     // 1. Suporte Lateral Afastado + Abraçadeiras
     [0.42, -0.42].forEach((dy) => {
@@ -200,10 +204,11 @@ export function buildRadioEnlace(
 
     group.add(dishPivot);
 
-    // Calcula posição mundial exata da ponta do alimentador (feed horn) para o feixe RF
-    dishPivot.updateMatrixWorld(true);
-    const feedWorld = new THREE.Vector3(0, 0, 0.46).applyMatrix4(dishPivot.matrixWorld);
-    dishWorldPositions.push(feedWorld);
+    // Âncora mundial na ponta do alimentador (feed horn) para o feixe RF de enlace
+    const feedAnchor = new THREE.Object3D();
+    feedAnchor.position.set(0, 0, 0.46);
+    dishPivot.add(feedAnchor);
+    feedAnchors.push(feedAnchor);
 
     // 3. Cabo coaxial da ODU ao esteiramento central
     group.add(
@@ -223,18 +228,36 @@ export function buildRadioEnlace(
 
     // Hit proxy confortável para esta parabólica
     const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 2.4), pbr.hitProxyMaterial);
-    hitProxy.position.set(towerEdgeX + sideSign * 0.25, mountY - 0.15, 0.15);
+    hitProxy.position.set(towerEdgeX + sideSign * 0.25, mountY - 0.15, mountZ);
     hitProxy.userData.isHitProxy = true;
     group.add(hitProxy);
   };
 
-  targets.forEach((tgt, idx) => {
-    const side: 1 | -1 = idx === 0 ? (tgt.x >= 0 ? 1 : -1) : tgt.x >= 0 ? 1 : -1;
-    // Se houver 2 parabólicas (AT), monta em lados opostos com leve variação vertical (0 e +0.85m)
-    const resolvedSide: 1 | -1 = targets.length > 1 ? (idx === 0 ? 1 : -1) : side;
-    mountDishUnit(tgt, resolvedSide, idx === 1 ? 0.85 : 0);
+  const sideCounts = new Map<1 | -1, number>();
+  targets.forEach((tgt) => {
+    const side: 1 | -1 = tgt.x >= 0 ? 1 : -1;
+    sideCounts.set(side, (sideCounts.get(side) ?? 0) + 1);
   });
 
-  group.userData.dishWorldPositions = dishWorldPositions;
+  targets.forEach((tgt, idx) => {
+    const side: 1 | -1 = tgt.x >= 0 ? 1 : -1;
+    const sameSideCount = sideCounts.get(side) ?? 1;
+    let yOffset = idx === 1 ? 0.85 : 0;
+    let mountZ = 0.28;
+
+    if (sameSideCount > 1) {
+      if (tgt.z < 0) {
+        yOffset = 1.35;
+        mountZ = -0.62;
+      } else {
+        yOffset = -0.25;
+        mountZ = 0.58;
+      }
+    }
+
+    mountDishUnit(tgt, side, yOffset, mountZ);
+  });
+
+  group.userData.dishFeedAnchors = feedAnchors;
   return group;
 }

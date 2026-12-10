@@ -220,11 +220,11 @@ export class SceneManager {
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
     sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 210;
+    sunLight.shadow.camera.far = 240;
     const frustum = 52;
     sunLight.shadow.camera.left = -frustum;
     sunLight.shadow.camera.right = frustum;
-    sunLight.shadow.camera.top = frustum + 10;
+    sunLight.shadow.camera.top = frustum + 24;
     sunLight.shadow.camera.bottom = -frustum + 4;
     sunLight.shadow.bias = -0.00035;
     sunLight.shadow.normalBias = 0.025;

@@ -33,7 +33,11 @@ import {
 } from './environment/Vegetation';
 import { PBRLibrary, createPBRLibrary } from './materials/pbrLibrary';
 import { SBSAssembly, buildSBSStation } from './models';
-import { TOWER_OMNI_MOUNT_Y, getTowerHalfWidthAtY } from './models/TorreTransmissao';
+import {
+  TOWER_LINK_MOUNT_Y,
+  TOWER_OMNI_MOUNT_Y,
+  getTowerHalfWidthAtY,
+} from './models/TorreTransmissao';
 import {
   ACTIVE_ENVIRONMENT,
   ACTIVE_SITE_TIER,
@@ -289,7 +293,7 @@ function bootstrap(): void {
   const atWorldVec = new THREE.Vector3(...atOff);
 
   const localAim = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 =>
-    new THREE.Vector3(to.x - from.x, 29.0, to.z - from.z);
+    new THREE.Vector3(to.x - from.x, TOWER_LINK_MOUNT_Y, to.z - from.z);
 
   const vertices = new Map<SiteTier, WorldVertexNode>();
   const allIndicators: BlinkingIndicator[] = [];
@@ -522,7 +526,7 @@ function bootstrap(): void {
   });
   sceneManager.scene.add(unifiedVegetation.group);
 
-  // 5. Conexão das 3 Torres em Anel pela ANTENA OMNI (01) + Handover Automático das VTRs
+  // 5. Enlaces micro-ondas entre parabólicas (05) + Cobertura 360° e handover de VTRs pela Omni (01)
   sceneManager.scene.updateMatrixWorld(true);
 
   const omniOutX = getTowerHalfWidthAtY(TOWER_OMNI_MOUNT_Y) + 1.08;
@@ -536,11 +540,9 @@ function bootstrap(): void {
       off[2]
     );
 
-  // Ligações diretas saindo das hastes das Antenas Omni (01) no topo de cada torre
-  const btOmniLeft = omniPos(btOff, -1);
-  const btOmniRight = omniPos(btOff, 1);
-  const mtOmniRight = omniPos(mtOff, 1);
-  const atOmniLeft = omniPos(atOff, -1);
+  const btDishes = btStation.getDishWorldPositions();
+  const mtDishes = mtStation.getDishWorldPositions();
+  const atDishes = atStation.getDishWorldPositions();
 
   const towerNodes: RFTowerNode[] = (['BT', 'MT', 'AT'] as const).map((t) => {
     const off = TIER_WORLD_OFFSETS[t];
@@ -553,9 +555,8 @@ function bootstrap(): void {
 
   const rfSignal = buildRFSignalSystem({
     linkPairs: [
-      [btOmniLeft, mtOmniRight],   // Antena Omni BT ↔ Antena Omni MT
-      [mtOmniRight, atOmniLeft],   // Antena Omni MT ↔ Antena Omni AT
-      [atOmniLeft, btOmniRight],   // Antena Omni AT ↔ Antena Omni BT
+      [btDishes[0], atDishes[0]], // Rádio Enlace (05) BT ↔ Rádio Enlace (05) AT
+      [mtDishes[0], atDishes[1]], // Rádio Enlace (05) MT ↔ Rádio Enlace (05) AT
     ],
     towers: towerNodes,
     vtrAgents: allVtrAgents,
@@ -688,7 +689,7 @@ function bootstrap(): void {
       interactionHint.hideInteriorHintIfActive();
       closeAllSheltersExcept();
 
-      // Voo vivo e contínuo pela cena acompanhando os enlaces da Antena Omni
+      // Voo vivo e contínuo pela cena acompanhando os enlaces do Rádio Enlace (05) e cobertura Omni (01)
       camCtrl.applyScenarioPoses(
         getMenuCameraPose(tier, envPreset),
         getHeroCameraPose(tier, envPreset),

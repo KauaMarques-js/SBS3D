@@ -58,7 +58,7 @@ export class CameraController {
     this.controls.screenSpacePanning = true;
     this.controls.zoomToCursor = false;
     this.controls.minDistance = 2.2;
-    this.controls.maxDistance = 82;
+    this.controls.maxDistance = 118;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
 
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -409,7 +409,7 @@ export class CameraController {
     const localBtZ = this.camera.position.z - btz;
     const insideBtChunk = Math.abs(localBtX) < 192 && Math.abs(localBtZ) < 192;
     const groundY = insideBtChunk ? Math.max(0, getTerrainHeight(localBtX, localBtZ)) : 0;
-    const maxCamY = this.isCrossWorldFlying ? 120 : 68;
+    const maxCamY = this.isCrossWorldFlying ? 140 : 88;
     this.camera.position.y = gsap.utils.clamp(groundY + 0.72, maxCamY, this.camera.position.y);
 
     // Durante voo GSAP entre vértices BT/MT/AT não prende o target no vértice antigo
@@ -423,7 +423,7 @@ export class CameraController {
     const maxTargetX = ox + (isUrbanOrCR ? 28.0 : 12.0);
     const maxTargetZ = oz + (currentTier !== 'BT' || hasRuralHighway(currentEnv) ? 22.0 : 12.0);
     this.controls.target.x = gsap.utils.clamp(ox - 16.0, maxTargetX, this.controls.target.x);
-    this.controls.target.y = gsap.utils.clamp(0.45, 45.0, this.controls.target.y);
+    this.controls.target.y = gsap.utils.clamp(0.45, 64.0, this.controls.target.y);
     this.controls.target.z = gsap.utils.clamp(oz - 16.0, maxTargetZ, this.controls.target.z);
   }
 

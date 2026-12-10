@@ -22,7 +22,7 @@ export interface SBSAssembly {
   equipmentGroups: Map<EquipmentId, THREE.Group>;
   shelter: ShelterController;
   indicators: BlinkingIndicator[];
-  dishWorldPositions: THREE.Vector3[];
+  getDishWorldPositions(): THREE.Vector3[];
   dispose(): void;
 }
 
@@ -113,7 +113,10 @@ export function buildSBSStation(
     equipmentGroups,
     shelter: groundVariant.shelter,
     indicators,
-    dishWorldPositions: (enlace.userData.dishWorldPositions as THREE.Vector3[]) ?? [],
+    getDishWorldPositions: () => {
+      const anchors = (enlace.userData.dishFeedAnchors as THREE.Object3D[] | undefined) ?? [];
+      return anchors.map((anchor) => anchor.getWorldPosition(new THREE.Vector3()));
+    },
     dispose() {
       groundVariant.shelter.dispose();
       groundVariant.disposeExtra?.();

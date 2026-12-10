@@ -23,8 +23,8 @@ export function buildAntenaOmni(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.G
 
   // Conjunto principal (+X) e secundário simétrico (-X) para silhueta fiel de ERB real
   const sides: Array<{ sign: 1 | -1; radius: number; height: number }> = [
-    { sign: 1, radius: 0.064, height: 3.8 },
-    { sign: -1, radius: 0.058, height: 3.45 },
+    { sign: 1, radius: 0.078, height: 4.6 },
+    { sign: -1, radius: 0.07, height: 4.15 },
   ];
 
   sides.forEach(({ sign, radius, height }) => {
@@ -192,8 +192,8 @@ export function buildAntenaOmni(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.G
   }
 
   // Hitbox invisível confortável no topo da torre para seleção limpa de 01 mesmo na visão geral
-  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.4, 2.2), pbr.hitProxyMaterial);
-  hitProxy.position.set(0, mountY + 2.15, 0);
+  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(6.4, 6.2, 2.4), pbr.hitProxyMaterial);
+  hitProxy.position.set(0, mountY + 2.5, 0);
   hitProxy.userData.isHitProxy = true;
   group.add(hitProxy);
 

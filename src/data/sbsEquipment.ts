@@ -58,57 +58,57 @@ export interface EquipmentSpec {
 
 // Poses preservadas do preset original 'campo-aberto'
 export const OPEN_FIELD_MENU_CAMERA_POSE: CameraPose = {
-  position: [34.0, 24.5, 43.5],
-  target: [-1.2, 21.0, 0.0],
+  position: [44.0, 34.0, 58.0],
+  target: [-1.2, 29.0, 0.0],
 };
 
 export const OPEN_FIELD_HERO_CAMERA_POSE: CameraPose = {
-  position: [31.0, 23.5, 40.5],
-  target: [-1.4, 20.5, 0.0],
+  position: [40.0, 32.5, 54.0],
+  target: [-1.4, 28.5, 0.0],
 };
 
 // Poses dedicadas ao preset 'rodovia-rural' (rodovia frontal + acesso da SBS + torre inteira com folga)
 export const HIGHWAY_MENU_CAMERA_POSE: CameraPose = {
-  position: [15.0, 25.5, 61.0],
-  target: [-1.0, 21.0, 2.0],
+  position: [19.0, 34.5, 80.0],
+  target: [-1.0, 29.0, 2.0],
 };
 
 export const HIGHWAY_HERO_CAMERA_POSE: CameraPose = {
-  position: [12.0, 23.5, 58.0],
-  target: [-1.2, 20.5, 2.0],
+  position: [16.0, 32.0, 76.0],
+  target: [-1.2, 28.5, 2.0],
 };
 
 // Poses dedicadas ao preset 'rodovia-cr' (tudo alinhado para a frente da rodovia: SBS, Guarita, CR e torre inteira com folga)
 export const CR_MENU_CAMERA_POSE: CameraPose = {
-  position: [22.0, 26.5, 68.0],
-  target: [6.5, 20.0, 1.0],
+  position: [28.0, 35.5, 88.0],
+  target: [6.5, 28.0, 1.0],
 };
 
 export const CR_HERO_CAMERA_POSE: CameraPose = {
-  position: [18.0, 24.5, 65.0],
-  target: [6.0, 19.5, 1.5],
+  position: [24.0, 33.0, 84.0],
+  target: [6.0, 27.5, 1.5],
 };
 
 // Poses dedicadas ao cenário MT (Bairro Metropolitano Menos Denso + CR + Avenida + Torre Remota)
 export const MT_MENU_CAMERA_POSE: CameraPose = {
-  position: [21.5, 27.5, 70.0],
-  target: [4.0, 20.2, 0.5],
+  position: [27.5, 36.5, 90.0],
+  target: [4.0, 28.2, 0.5],
 };
 
 export const MT_HERO_CAMERA_POSE: CameraPose = {
-  position: [17.5, 25.0, 65.5],
-  target: [3.6, 19.6, 1.0],
+  position: [23.5, 34.0, 85.0],
+  target: [3.6, 27.6, 1.0],
 };
 
 // Poses dedicadas ao cenário AT (Centro Metropolitano Denso + 2 Torres Remotas + Container + CR 2F)
 export const AT_MENU_CAMERA_POSE: CameraPose = {
-  position: [23.0, 29.0, 72.5],
-  target: [4.2, 21.0, -0.5],
+  position: [29.0, 38.0, 92.0],
+  target: [4.2, 29.0, -0.5],
 };
 
 export const AT_HERO_CAMERA_POSE: CameraPose = {
-  position: [19.0, 26.2, 67.5],
-  target: [3.8, 20.4, 0.4],
+  position: [25.0, 35.2, 87.0],
+  target: [3.8, 28.4, 0.4],
 };
 
 export function offsetCameraPose(pose: CameraPose, tier: SiteTier): CameraPose {
@@ -214,8 +214,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [7.8, 39.8, 8.4],
-      target: [1.9, 39.0, 0.0],
+      position: [9.0, 56.0, 9.8],
+      target: [2.2, 55.0, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
@@ -277,8 +277,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: true,
     camera: {
-      position: [-5.85, 1.52, 2.55],
-      target: [-6.35, 1.3, -0.02],
+      position: [-6.25, 8.78, 0.55],
+      target: [-3.55, 8.62, 0.0],
       desktopScreenShift: 0.17,
       mobileScreenShift: 0.14,
     },
@@ -292,23 +292,23 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     description:
       'Responsável pela transmissão e recepção de sinais de rádio, garantindo a cobertura e conectividade da rede.',
     detailedOverview:
-      'No padrão BT (Baixo Tráfego), o módulo Rádio / ERB BT Teltronic é montado externamente ao lado do gabinete outdoor sobre suporte metálico dedicado. Construído em chassi industrial IP65 de alta dissipação térmica, realiza modulação, amplificação, recepção e controle dos canais de rádio em campo aberto, conectando-se diretamente ao Gabinete (energia e link) e aos cabos coaxiais que sobem pela torre até a Antena Omni.',
+      'No padrão BT (Baixo Tráfego), o módulo Rádio / ERB BT Teltronic é montado no alto da face leste (+X) da torre (06), de lado e logo abaixo do Rádio Enlace (05). Construído em chassi industrial IP65 de alta dissipação térmica, realiza modulação, amplificação, recepção e controle dos canais de rádio em campo aberto, recebendo energia DC e fibra pelo esteiramento desde o Gabinete (04) e ligando-se por jumpers coaxiais curtos ao topo da torre.',
     highlights: [
-      'Chassi metálico outdoor IP65 cinza-claro montado em suporte metálico dedicado sobre a base de concreto.',
+      'Chassi metálico outdoor IP65 cinza-claro fixado de lado no alto da face leste (+X) da torre, logo abaixo do Rádio Enlace (05).',
       'Aletas verticais extrudadas nas duas laterais para dissipação térmica passiva em operação contínua 24/7.',
       'Prensa-cabos inferiores vedados para alimentação DC, fibra óptica/dados e 2 jumpers coaxiais RF.',
-      'Acesso direto pelo lado externo no padrão BT, interligado ao Gabinete (04) e ao esteiramento da torre (06).',
+      'Integração enxuta no alto da torre (06), interligado pelo esteiramento vertical ao Gabinete (04).',
     ],
     technicalSpecs: [
       { label: 'Fabricante / Modelo', value: 'Teltronic — Módulo Outdoor ERB BT' },
       { label: 'Função Principal', value: 'Transmissão, recepção e controle RF' },
       { label: 'Refrigeração', value: 'Aletas laterais de dissipação térmica' },
-      { label: 'Montagem BT', value: 'Suporte metálico externo ao lado do 04' },
+      { label: 'Montagem BT', value: 'Suporte lateral (+X) na torre, abaixo de (05)' },
       { label: 'Portas Inferiores', value: 'DC PWR, 2× RF Coax, Fibra / Ethernet' },
       { label: 'Operação', value: 'Contínua 24/7 em campo aberto (IP65)' },
     ],
     integration:
-      'Montado externamente ao lado do Gabinete Outdoor (04), alimentado pelo Rack Interno (02) e ligado por cabos coaxiais enxutos que sobem pela torre (06) até a Antena Omni (01).',
+      'Fixado de lado na treliça superior leste (+X) da torre (06) logo abaixo do Rádio Enlace (05), recebe alimentação DC e fibra óptica do Gabinete Outdoor (04) pelo esteiramento e envia o sinal RF por jumpers coaxiais até a Antena Omni (01).',
     connectedTo: ['02', '04', '01'],
     snapshotAngles: [
       {
@@ -335,8 +335,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [-4.15, 1.62, 2.65],
-      target: [-4.65, 1.48, 0.04],
+      position: [5.6, 33.95, 1.65],
+      target: [2.56, 33.82, 0.28],
       desktopScreenShift: 0.17,
       mobileScreenShift: 0.14,
     },
@@ -350,23 +350,23 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     description:
       'Acomoda os principais equipamentos eletrônicos responsáveis pelo processamento, controle e distribuição dos sinais. Com a porta aberta, clique no Rack Interno (02) para inspecioná-lo.',
     detailedOverview:
-      'No padrão BT (Baixo Tráfego), o Gabinete Outdoor Compacto substitui o abrigo de grande porte por um armário metálico industrial (~1,88m) vedado e apoiado sobre pedestal elevado de concreto. Equipado com venezianas de ventilação, borracha de vedação perimetral, fechadura industrial e alimentação subterrânea vinda do padrão de entrada rural, protege o Rack Interno (disjuntores, link e baterias) contra chuva, poeira e calor em campo aberto.',
+      'No padrão BT (Baixo Tráfego), o Gabinete Outdoor Compacto substitui o abrigo de grande porte por um armário metálico industrial (~1,88m) vedado e apoiado de lado em plataforma metálica elevada fixada no exterior oeste (-X) da torre. Equipado com venezianas de ventilação, borracha de vedação perimetral, fechadura industrial e alimentação vinda do padrão de entrada rural, protege o Rack Interno (disjuntores, link e baterias) contra chuva, poeira e calor em campo aberto.',
     highlights: [
-      'Armário metálico outdoor industrial cinza-claro (~1,88m) sobre pedestal elevado de concreto no pátio britado.',
+      'Armário metálico outdoor industrial cinza-claro (~1,88m) montado de lado em plataforma metálica elevada no exterior oeste (-X) da torre.',
       'Porta frontal articulada com borracha de vedação, fechadura industrial e abertura suave para inspeção.',
       'Venezianas frontais e laterais de ventilação passiva + pingadeira superior contra chuva.',
-      'Recebe alimentação subterrânea do padrão rural e interliga energia DC e dados ao módulo Teltronic (03) ao lado.',
+      'Recebe alimentação protegida do padrão rural e sobe energia DC e fibra óptica pelo esteiramento até a ERB (03).',
     ],
     technicalSpecs: [
       { label: 'Tipo / Porte', value: 'Gabinete Outdoor Compacto — Padrão BT' },
-      { label: 'Fundação', value: 'Pedestal elevado em concreto armado' },
+      { label: 'Fundação', value: 'Plataforma metálica elevada na torre (06)' },
       { label: 'Proteção Física', value: 'Chapa metálica IP55 + vedação e fechadura' },
       { label: 'Ventilação', value: 'Venezianas frontais e laterais + pingadeira' },
-      { label: 'Entrada Elétrica', value: 'Eletroduto subterrâneo do padrão rural' },
+      { label: 'Entrada Elétrica', value: 'Eletroduto blindado do padrão rural' },
       { label: 'Conteúdo Interno', value: 'Rack Interno 19" (02) com baterias e QDC' },
     ],
     integration:
-      'Instalado sobre pedestal de concreto ao lado da torre (06), abriga o Rack Interno (02) e interliga energia protegida e dados ao módulo Rádio / ERB BT (03) montado ao lado.',
+      'Instalado de lado sobre plataforma metálica elevada no exterior oeste (-X) da torre (06), abriga o Rack Interno (02) e envia energia protegida e fibra pelo esteiramento vertical até o módulo Rádio / ERB BT (03) abaixo do Rádio Enlace (05).',
     connectedTo: ['02', '03', '06'],
     snapshotAngles: [
       {
@@ -393,8 +393,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: true,
     camera: {
-      position: [-5.35, 1.92, 4.35],
-      target: [-6.15, 1.28, 0.0],
+      position: [-8.1, 9.1, 1.35],
+      target: [-3.55, 8.6, -0.05],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
@@ -451,8 +451,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [6.2, 29.4, 4.9],
-      target: [2.25, 28.65, 0.28],
+      position: [6.8, 41.0, 5.4],
+      target: [2.6, 40.2, 0.28],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
@@ -509,8 +509,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [30.5, 24.0, 39.0],
-      target: [0.0, 21.2, 0.0],
+      position: [40.0, 33.0, 52.0],
+      target: [0.0, 29.5, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.14,
     },
@@ -597,8 +597,8 @@ export function getEquipmentById(
         ...found,
         camera: offsetCameraPose(
           {
-            position: [6.4, 29.4, 5.2],
-            target: [2.25, 28.65, 0.28],
+            position: [7.0, 41.0, 5.6],
+            target: [2.6, 40.2, 0.28],
             desktopScreenShift: 0.16,
             mobileScreenShift: 0.15,
           },
@@ -611,8 +611,8 @@ export function getEquipmentById(
       subtitle: 'DUPLO ENLACE MICRO-ONDAS — REDE URBANA REDUNDANTE',
       camera: offsetCameraPose(
         {
-          position: [7.6, 30.2, 7.2],
-          target: [0.0, 29.0, 0.28],
+          position: [-8.0, 41.8, 6.2],
+          target: [-2.4, 40.75, 0.0],
           desktopScreenShift: 0.16,
           mobileScreenShift: 0.15,
         },

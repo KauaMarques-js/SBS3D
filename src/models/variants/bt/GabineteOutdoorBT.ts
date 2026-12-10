@@ -5,13 +5,14 @@ import { PBRLibrary } from '../../../materials/pbrLibrary';
 import type { ShelterController } from '../../GabineteAbrigo';
 import { createBTCabinetTextures } from './btTextures';
 
-export const BT_CABINET_ORIGIN = new THREE.Vector3(-6.35, 0.36, 0.0);
+export const BT_CABINET_ORIGIN = new THREE.Vector3(-3.55, 7.66, 0.0);
+export const BT_CABINET_ROT_Y = -Math.PI / 2;
 export const BT_CABINET_DIMS = { w: 1.08, h: 1.88, d: 0.88 };
 
 /**
  * [04] GABINETE OUTDOOR COMPACTO — PADRÃO BT (Baixo Tráfego)
+ * - Montado em plataforma metálica elevada fixada no exterior lateral oeste (-X) da torre (06), voltado de lado (-X)
  * - Pintura eletrostática cinza-claro fosca (roughness 0.58–0.62) com poeira sutil na base e teto inclinado com pingadeira
- * - Pedestal de concreto real (textura 1024px com porosidade, junta de fôrma e AO de contato sob o gabinete e ERB)
  * - Face interna da porta detalhada: dobra perimetral, borracha preta de vedação, varão vertical de 3 pontos,
  *   trinco central e porta-documentos com esquema elétrico legível
  * - Batente com vedação em borracha preta + 3 dobradiças metálicas industriais alinhadas no eixo real de abertura
@@ -21,6 +22,8 @@ export function buildGabineteOutdoorBT(pbr: PBRLibrary): ShelterController {
   const group = new THREE.Group();
   group.name = 'Equipment_04_GabineteOutdoorBT';
   group.position.copy(BT_CABINET_ORIGIN);
+  group.rotation.y = BT_CABINET_ROT_Y;
+  group.userData.snapshotResetRotY = 0;
 
   const { w, h, d } = BT_CABINET_DIMS;
   const hw = w * 0.5;
@@ -95,28 +98,6 @@ export function buildGabineteOutdoorBT(pbr: PBRLibrary): ShelterController {
     })
   );
 
-  const pedestalTopMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: tex.pedestalTopMap,
-      bumpMap: tex.pedestalTopBump,
-      bumpScale: 0.026,
-      roughness: 0.91,
-      metalness: 0.0,
-      envMapIntensity: 0.18,
-    })
-  );
-
-  const pedestalSideMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: tex.pedestalSideMap,
-      bumpMap: tex.pedestalSideBump,
-      bumpScale: 0.024,
-      roughness: 0.92,
-      metalness: 0.0,
-      envMapIntensity: 0.16,
-    })
-  );
-
   const hingeSteelMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x3b424c,
@@ -127,23 +108,8 @@ export function buildGabineteOutdoorBT(pbr: PBRLibrary): ShelterController {
   );
 
   // ---------------------------------------------------------------------------
-  // 1. Pedestal Elevado de Concreto Real (com porosidade, junta e AO de contato)
+  // 1. Rodapé Metálico Estrutural (apoiado sobre a plataforma elevada da torre)
   // ---------------------------------------------------------------------------
-  const pedestalMats: THREE.Material[] = [
-    pedestalSideMat, // +X
-    pedestalSideMat, // -X
-    pedestalTopMat, // +Y (com AO pintado sob o Gabinete 04 e ERB 03)
-    pedestalSideMat, // -Y
-    pedestalSideMat, // +Z
-    pedestalSideMat, // -Z
-  ];
-  const pedestal = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.28, 1.56), pedestalMats);
-  pedestal.position.set(0.75, -0.14, 0);
-  pedestal.castShadow = true;
-  pedestal.receiveShadow = true;
-  group.add(pedestal);
-
-  // Fresta de sombra + rodapé metálico estrutural (plinth) sob o gabinete
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.016, 0.085, d + 0.016), pbr.darkSteel);
   plinth.position.y = 0.0425;
   plinth.castShadow = true;

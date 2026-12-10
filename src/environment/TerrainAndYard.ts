@@ -275,13 +275,7 @@ export function buildTerrainAndYard(
     root.add(decal);
   };
 
-  if (isBT) {
-    // AO sob o pedestal compacto compartilhado pelo Gabinete Outdoor (04) e ERB BT (03)
-    addRectAO(-5.6, 0.0, 4.15, 2.35);
-    // AO sob as sapatas da ponte enxuta BT
-    addRectAO(-2.2, 0.0, 0.65, 1.0);
-    addRectAO(-3.7, 0.0, 0.65, 1.0);
-  } else {
+  if (!isBT) {
     // AO preservado para container MT/AT
     addRectAO(-7.25, 0.0, 7.2, 5.0);
     addRectAO(-7.2, 2.08, 2.35, 1.45);
@@ -289,7 +283,7 @@ export function buildTerrainAndYard(
     addRectAO(-3.45, 0.0, 0.85, 1.65);
   }
   // AO sob o bloco da Torre (06)
-  addRectAO(0.0, 0.0, 8.1, 8.1);
+  addRectAO(0.0, 0.0, 8.8, 8.8);
 
   const addEdgeStrip = (
     x: number,

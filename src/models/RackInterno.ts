@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PBRLibrary, createCable } from '../materials/pbrLibrary';
 import { SiteTier } from '../presets/siteConfig';
 import { SHELTER_ORIGIN } from './GabineteAbrigo';
-import { BT_CABINET_ORIGIN } from './variants/bt/GabineteOutdoorBT';
+import { BT_CABINET_ORIGIN, BT_CABINET_ROT_Y } from './variants/bt/GabineteOutdoorBT';
 import { createBTRackTextures } from './variants/bt/btTextures';
 
 export interface RackBuildResult {
@@ -24,6 +24,8 @@ function buildRackInternoBT(pbr: PBRLibrary): RackBuildResult {
   group.name = 'Equipment_02_RackInterno';
   // Encaixe em escala real 1:1 dentro da cavidade do Gabinete Outdoor BT (y = piso interno 0.12)
   group.position.set(BT_CABINET_ORIGIN.x, BT_CABINET_ORIGIN.y + 0.12, BT_CABINET_ORIGIN.z);
+  group.rotation.y = BT_CABINET_ROT_Y;
+  group.userData.snapshotResetRotY = 0;
 
   const leds: Array<{ mesh: THREE.Mesh; speed: number; phase: number }> = [];
   const disposables: Array<{ dispose(): void }> = [];

@@ -163,29 +163,51 @@ export class InteractionManager {
     const isInternalId = (eqId: EquipmentId | undefined): boolean =>
       eqId === '02' || (!externalTeltronic && eqId === '03');
 
-    if (shelterOpen) {
-      const internalHit = tierHits.find((h) =>
-        isInternalId(h.object.userData.equipmentId as EquipmentId | undefined)
-      );
-      if (internalHit) {
+    if (hitTier === 'BT') {
+      if (shelterOpen) {
+        const rackHit = tierHits.find((h) => h.object.userData.equipmentId === '02');
+        if (rackHit) {
+          return { tier: hitTier, id: '02' };
+        }
+      }
+
+      // Na BT (02, 03 e 04 na plataforma elevada da torre), prioriza qualquer equipamento antes da torre (06)
+      const priorityEquipHit = tierHits.find((h) => {
+        const eqId = h.object.userData.equipmentId as EquipmentId | undefined;
+        return eqId === '01' || eqId === '05' || eqId === '03' || eqId === '04' || eqId === '02';
+      });
+      if (priorityEquipHit) {
+        const eqId = priorityEquipHit.object.userData.equipmentId as EquipmentId;
         return {
           tier: hitTier,
-          id: internalHit.object.userData.equipmentId as EquipmentId,
+          id: !shelterOpen && eqId === '02' ? '04' : eqId,
         };
       }
-    }
+    } else {
+      if (shelterOpen) {
+        const internalHit = tierHits.find((h) =>
+          isInternalId(h.object.userData.equipmentId as EquipmentId | undefined)
+        );
+        if (internalHit) {
+          return {
+            tier: hitTier,
+            id: internalHit.object.userData.equipmentId as EquipmentId,
+          };
+        }
+      }
 
-    const mountedAntennaHit = tierHits.find((h) => {
-      const eqId = h.object.userData.equipmentId as EquipmentId | undefined;
-      return eqId === '01' || eqId === '05';
-    });
-    if (mountedAntennaHit) {
-      const firstId = tierHits[0].object.userData.equipmentId as EquipmentId | undefined;
-      if (!firstId || firstId === '06' || firstId === '01' || firstId === '05') {
-        return {
-          tier: hitTier,
-          id: mountedAntennaHit.object.userData.equipmentId as EquipmentId,
-        };
+      const mountedAntennaHit = tierHits.find((h) => {
+        const eqId = h.object.userData.equipmentId as EquipmentId | undefined;
+        return eqId === '01' || eqId === '05';
+      });
+      if (mountedAntennaHit) {
+        const firstId = tierHits[0].object.userData.equipmentId as EquipmentId | undefined;
+        if (!firstId || firstId === '06' || firstId === '01' || firstId === '05') {
+          return {
+            tier: hitTier,
+            id: mountedAntennaHit.object.userData.equipmentId as EquipmentId,
+          };
+        }
       }
     }
 

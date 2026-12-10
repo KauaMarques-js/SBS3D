@@ -3,12 +3,12 @@ import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
 import { SiteTier } from '../presets/siteConfig';
 import { SHELTER_ORIGIN } from './GabineteAbrigo';
 
-export const BT_ERB_ORIGIN = new THREE.Vector3(-4.65, 0.36, 0.0);
+export const BT_ERB_ORIGIN = new THREE.Vector3(2.52, 33.05, 0.28);
 
 /**
  * [03] RÁDIO / ERB BT (TELTRONIC)
- * - Variante BT: montado externamente ao lado do Gabinete Outdoor (04) em suporte metálico próprio
- *   sobre a base de concreto, diretamente visível e clicável pelo lado externo.
+ * - Variante BT: montado em suporte H-frame sobre a plataforma metálica elevada no exterior frontal
+ *   da torre (06), ao lado do Gabinete Outdoor (04), diretamente visível e clicável.
  * - Variante MT/AT: instalado no interior do Container/Abrigo Técnico sob a janela de passagem.
  */
 export function buildRadioErbTeltronic(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.Group {
@@ -18,6 +18,8 @@ export function buildRadioErbTeltronic(pbr: PBRLibrary, tier: SiteTier = 'BT'): 
   const isBT = tier === 'BT';
   if (isBT) {
     group.position.copy(BT_ERB_ORIGIN);
+    group.rotation.y = Math.PI / 2;
+    group.userData.snapshotResetRotY = 0;
   } else {
     group.position.set(SHELTER_ORIGIN.x + 1.28, SHELTER_ORIGIN.y + 0.1, SHELTER_ORIGIN.z - 0.3);
   }
@@ -25,33 +27,48 @@ export function buildRadioErbTeltronic(pbr: PBRLibrary, tier: SiteTier = 'BT'): 
   const bodyW = isBT ? 0.84 : 1.14;
   const bodyH = isBT ? 1.16 : 1.54;
   const bodyD = isBT ? 0.48 : 0.68;
-  const bottomY = isBT ? 0.56 : 0.34;
+  const bottomY = isBT ? 0.14 : 0.34;
   const bodyCenterY = bottomY + bodyH * 0.5;
 
   // ---------------------------------------------------------------------------
-  // 1. Suporte Estrutural (Pedestal externo em H para BT / Plinto interno para MT)
+  // 1. Suporte Estrutural (Fixação lateral na torre para BT / Plinto interno para MT)
   // ---------------------------------------------------------------------------
   if (isBT) {
     const postHalfX = 0.28;
-    const postH = bottomY + bodyH - 0.08;
+    const armBackZ = -0.46;
+    const topMountY = bottomY + bodyH - 0.24;
+    const botMountY = bottomY + 0.24;
+
     [-postHalfX, postHalfX].forEach((px) => {
+      const postH = topMountY - botMountY + 0.24;
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.036, 0.038, postH, 8),
+        new THREE.CylinderGeometry(0.032, 0.032, postH, 8),
         pbr.galvanized
       );
-      post.position.set(px, postH * 0.5, -0.14);
+      post.position.set(px, (botMountY + topMountY) * 0.5, -0.14);
       post.castShadow = true;
       post.receiveShadow = true;
       group.add(post);
 
-      // Sapata metálica aparafusada na base de concreto
-      const flange = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.18), pbr.darkSteel);
-      flange.position.set(px, 0.018, -0.14);
-      group.add(flange);
+      // Braços horizontais e abraçadeiras presas diretamente à treliça leste (+X) abaixo do Rádio Enlace (05)
+      [botMountY, topMountY].forEach((cy) => {
+        group.add(
+          createStrut(
+            new THREE.Vector3(px, cy, -0.14),
+            new THREE.Vector3(px, cy, armBackZ),
+            0.024,
+            pbr.galvanized,
+            6
+          )
+        );
+        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.12), pbr.darkSteel);
+        clamp.position.set(px, cy, armBackZ);
+        group.add(clamp);
+      });
     });
 
-    // Travessas horizontais do suporte H-frame fixando o chassi Teltronic
-    [bottomY + 0.24, bottomY + bodyH - 0.24].forEach((cy) => {
+    // Travessas horizontais do suporte fixando o chassi Teltronic
+    [botMountY, topMountY].forEach((cy) => {
       group.add(
         createStrut(
           new THREE.Vector3(-postHalfX - 0.06, cy, -0.14),
@@ -162,16 +179,15 @@ export function buildRadioErbTeltronic(pbr: PBRLibrary, tier: SiteTier = 'BT'): 
   });
 
   if (isBT) {
-    // No padrão BT, 2 jumpers coaxiais saem da base do Teltronic e sobem direto à esteira horizontal (y=1.98 global -> 1.62 local)
-    [-glandSpread * 0.34, glandSpread * 0.34].forEach((rx, idx) => {
-      const zLane = (idx === 0 ? -0.06 : 0.06);
+    // No padrão BT, 2 jumpers coaxiais saem da base do Teltronic e seguem para trás até o esteiramento interno superior da torre
+    [-glandSpread * 0.34, glandSpread * 0.34].forEach((rx) => {
       group.add(
         createCable(
           [
             new THREE.Vector3(rx, bottomY - 0.07, zOff + 0.09),
-            new THREE.Vector3(rx + 0.08, bottomY - 0.24, zLane),
-            new THREE.Vector3(0.42, bottomY + 0.15, zLane),
-            new THREE.Vector3(0.55, 1.62, zLane),
+            new THREE.Vector3(rx, bottomY - 0.18, 0.02),
+            new THREE.Vector3(rx, -0.07, -0.26),
+            new THREE.Vector3(rx, -0.09, -0.55),
           ],
           0.024,
           pbr.blackCable,
