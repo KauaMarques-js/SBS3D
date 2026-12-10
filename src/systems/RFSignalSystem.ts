@@ -19,6 +19,7 @@ export interface RFSignalConfig {
   towers: readonly RFTowerNode[];
   /** Lista viva de VTRs móveis rastreadas em coordenadas mundiais (carros civis e ônibus nunca ativam sinal) */
   vtrAgents: readonly VtrAgent[];
+  isRepeaterPathBlocked?: (from: THREE.Vector3, to: THREE.Vector3) => boolean;
 }
 
 export interface RFSignalSystem {
@@ -37,7 +38,7 @@ interface TowerVisualNode {
   activeVtrs: number;
 }
 
-type BeamPhase = 'BOTH' | 'FIRST' | 'FIRST_EVEN' | 'FIRST_ODD' | 'SECOND' | 'BLOCKED';
+type BeamPhase = 'BOTH' | 'REPEATER_RETURN' | 'FIRST_EVEN' | 'FIRST_ODD' | 'SECOND' | 'BLOCKED';
 
 interface Beam {
   mode: RadioMode;
@@ -372,7 +373,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
     switch (agents[0].radioMode) {
       case 'DMO':
         if (agents.length >= 2) {
-          beams.push(createBeam('DMO', agents[0], agents[1], RADIO_MODE_COLORS.DMO, 'BOTH', 2.4));
+          beams.push(createBeam('DMO', agents[0], agents[1], RADIO_MODE_COLORS.DMO, 'BOTH', 0.65));
         }
         break;
       case 'REPEATER': {
@@ -380,8 +381,8 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
         const [a, b] = agents.filter((agent) => agent.role === 'REPEATER_END');
         if (!a || !b || !hub) break;
         beams.push(
-          createBeam('REPEATER', a, hub, RADIO_MODE_COLORS.REPEATER, 'FIRST', 2.5),
-          createBeam('REPEATER', hub, b, RADIO_MODE_COLORS.REPEATER, 'SECOND', 2.5),
+          createBeam('REPEATER', hub, a, RADIO_MODE_COLORS.REPEATER, 'REPEATER_RETURN', 1.8),
+          createBeam('REPEATER', hub, b, RADIO_MODE_COLORS.REPEATER, 'SECOND', 1.8),
           createBeam('REPEATER', a, b, 0xff343e, 'BLOCKED', 0)
         );
         break;
@@ -403,17 +404,19 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
     }
   }
 
-  const rings = config.vtrAgents.map((agent) => {
-    const onRoof = agent.role === 'REPEATER_HUB' || agent.role === 'GATEWAY_HUB';
+  const rings = config.vtrAgents.filter((agent) =>
+    agent.radioMode === 'TMO' || agent.radioMode === 'DMO' || agent.role === 'REPEATER_HUB'
+  ).map((agent) => {
+    const isRepeater = agent.role === 'REPEATER_HUB';
     const color = new THREE.Color(RADIO_MODE_COLORS[agent.radioMode]);
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uTime: waveTime,
         uOpacity: { value: 0 },
         uFlash: { value: 0 },
+        uSweep: { value: 0 },
         uColor: { value: color },
       },
       vertexShader: `
@@ -424,31 +427,30 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
         }
       `,
       fragmentShader: `
-        uniform float uTime;
         uniform float uOpacity;
         uniform float uFlash;
+        uniform float uSweep;
         uniform vec3 uColor;
         varying vec2 vUv;
 
         void main() {
           float r = length((vUv - 0.5) * 2.0);
           if (r > 1.0) discard;
-          float inner = (r - 0.51) * 20.0;
-          float outer = (r - 0.82) * 22.0;
-          float d = (r - mix(0.25, 0.92, fract(uTime * 0.52))) * 20.0;
-          float edge = exp(-inner * inner) * 0.50 + exp(-outer * outer) * 0.42;
-          float flash = exp(-d*d) * (0.30 + uFlash);
+          float outer = (r - 0.82) * 50.0;
+          float d = (r - mix(0.22, 0.96, uSweep)) * 32.0;
+          float edge = exp(-outer * outer) * (0.32 + uFlash * 0.23);
+          float flash = exp(-d*d) * uFlash;
           gl_FragColor = vec4(uColor, min(1.0, (edge + flash) * uOpacity));
         }
       `,
     });
     const mesh = new THREE.Mesh(ringGeo, mat);
     mesh.name = `RF-ANEL-${agent.id}`;
-    mesh.scale.setScalar(agent.radioMode === 'DMO' ? 2.2 : 1);
-    mesh.renderOrder = onRoof ? 8 : 4;
+    mesh.scale.setScalar(agent.radioMode === 'DMO' ? 1.2 : 1);
+    mesh.renderOrder = 4;
     disposables.push(mat);
     root.add(mesh);
-    return { agent, mesh, onRoof };
+    return { agent, mesh, isRepeater };
   });
 
   const p0 = new THREE.Vector3();
@@ -467,14 +469,9 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
   let activeMode: RadioModeFilter = 'ALL';
   let lastTime = 0;
 
-  const roofPosition = (agent: VtrAgent, target: THREE.Vector3) => {
-    target.copy(agent.position);
-    target.y += agent.roofHeight;
-  };
-
   const updateArcGeometry = (beam: Beam, tower: RFTowerNode | undefined): void => {
-    roofPosition(beam.from, p0);
-    if (beam.to) roofPosition(beam.to, p2);
+    p0.copy(beam.from.antennaPosition);
+    if (beam.to) p2.copy(beam.to.antennaPosition);
     else if (tower) p2.copy(tower.omniTopPosition);
     else return;
     if (beam.start.equals(p0) && beam.end.equals(p2)) return;
@@ -506,6 +503,9 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
   };
 
   const modeOpacity = (mode: RadioMode): number => activeMode === 'ALL' || activeMode === mode ? 1 : 0.15;
+  const amber = new THREE.Color(RADIO_MODE_COLORS.DMO);
+  const cyan = new THREE.Color(RADIO_MODE_COLORS.TMO);
+  const idleNode = 0x343941;
 
   return {
     group: root,
@@ -516,6 +516,12 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
     },
     setVisible(visible) {
       root.visible = visible;
+      if (!visible) {
+        for (const agent of config.vtrAgents) {
+          agent.antennaNode.material.color.setHex(idleNode);
+          agent.antennaNode.scale.setScalar(1);
+        }
+      }
     },
     setMode(mode) {
       activeMode = mode;
@@ -532,6 +538,9 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
       for (const tower of towerVisuals) tower.activeVtrs = 0;
       const stage = (elapsed / 2.5) % 1;
       const evenCycle = Math.floor(elapsed / 2.5) % 2 === 0;
+      const arrival = stage - 0.46;
+      const relayPulse = arrival >= 0 ? Math.max(0, 1 - arrival / 0.22) : 0;
+      const radioSweep = (elapsed * 0.7) % 1;
       connectedCount = 0;
 
       for (const beam of beams) {
@@ -557,7 +566,11 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
           }
         }
 
-        const connected = !!beam.to || towerIndex >= 0;
+        let connected = !!beam.to || towerIndex >= 0;
+        if (beam.mode === 'REPEATER' && beam.to && config.isRepeaterPathBlocked) {
+          const blocked = config.isRepeaterPathBlocked(beam.from.antennaPosition, beam.to.antennaPosition);
+          connected = beam.phase === 'BLOCKED' ? blocked : !blocked;
+        }
         const targetOpacity = connected ? 1 : 0;
         beam.opacity += (targetOpacity - beam.opacity) * Math.min(1, dt * 8);
         beam.mesh.visible = beam.opacity > 0.015;
@@ -571,10 +584,13 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
             forward = (elapsed * 0.7) % 1;
             reverse = 1 - (elapsed * 0.7 + 0.5) % 1;
             break;
-          case 'FIRST':
+          case 'REPEATER_RETURN':
+            if (stage < 0.46) reverse = 1 - stage / 0.46;
+            else if (stage < 0.92) forward = arrival / 0.46;
+            break;
           case 'FIRST_EVEN':
           case 'FIRST_ODD':
-            if (stage < 0.46 && (beam.phase === 'FIRST' || (beam.phase === 'FIRST_EVEN') === evenCycle)) {
+            if (stage < 0.46 && (beam.phase === 'FIRST_EVEN') === evenCycle) {
               forward = stage / 0.46;
             }
             break;
@@ -588,16 +604,40 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
       }
 
       for (const ring of rings) {
-        const { agent, mesh, onRoof } = ring;
-        const arrival = stage - 0.46;
-        const flash = onRoof && arrival >= 0 ? Math.max(0, 1 - arrival / 0.20) : 0;
-        const state = agent.radioMode === 'TMO' && (towerAssignments.get(agent.id) ?? -1) < 0 ? 0 : 1;
-        mesh.visible = state > 0;
-        mesh.material.uniforms.uOpacity.value = state * modeOpacity(agent.radioMode) * (onRoof ? 0.32 + 0.68 * flash : 1);
-        mesh.material.uniforms.uFlash.value = flash;
+        const { agent, mesh, isRepeater } = ring;
+        mesh.visible = agent.radioMode !== 'TMO' || (towerAssignments.get(agent.id) ?? -1) >= 0;
+        mesh.material.uniforms.uOpacity.value = modeOpacity(agent.radioMode);
+        mesh.material.uniforms.uFlash.value = isRepeater ? relayPulse : 0.35 * (1 - radioSweep);
+        mesh.material.uniforms.uSweep.value = isRepeater
+          ? THREE.MathUtils.clamp(arrival / 0.22, 0, 1)
+          : radioSweep;
         mesh.position.copy(agent.position);
-        mesh.position.y += onRoof ? agent.roofHeight + 0.14 : 0.12;
-        if (onRoof) mesh.scale.setScalar(0.37 + THREE.MathUtils.clamp(arrival / 0.20, 0, 1) * 0.65);
+        mesh.position.y += 0.055;
+      }
+
+      for (const agent of config.vtrAgents) {
+        const node = agent.antennaNode;
+        const filter = modeOpacity(agent.radioMode);
+        if (agent.radioMode === 'TMO' && (towerAssignments.get(agent.id) ?? -1) < 0) {
+          node.material.color.setHex(idleNode);
+          node.scale.setScalar(1);
+          continue;
+        }
+        let pulse = 0.18 + 0.18 * Math.sin(elapsed * 8);
+        node.material.color.setHex(RADIO_MODE_COLORS[agent.radioMode]);
+        if (agent.role === 'REPEATER_HUB') pulse += relayPulse;
+        if (agent.role === 'GATEWAY_END') node.material.color.copy(amber);
+        if (agent.role === 'GATEWAY_HUB') {
+          const intake = THREE.MathUtils.smoothstep(stage, 0.18, 0.36) *
+            (1 - THREE.MathUtils.smoothstep(stage, 0.37, 0.46));
+          const uplink = (towerAssignments.get(agent.id) ?? -1) >= 0
+            ? THREE.MathUtils.smoothstep(stage, 0.48, 0.70) * (1 - THREE.MathUtils.smoothstep(stage, 0.81, 1))
+            : 0;
+          node.material.color.lerp(amber, intake).lerp(cyan, uplink);
+          pulse += 1.35 * relayPulse;
+        }
+        node.material.color.multiplyScalar((0.72 + pulse) * filter);
+        node.scale.setScalar(1 + pulse * 0.65 * filter);
       }
 
       for (const tower of towerVisuals) {

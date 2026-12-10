@@ -5,7 +5,7 @@ import { VtrAgent } from '../systems/VtrFleet';
 const modes: RadioMode[] = ['TMO', 'DMO', 'REPEATER', 'GATEWAY'];
 const content = {
   TMO: {
-    label: 'MODO TMO • ERB',
+    label: 'MODO TMO • VTR ↔ ERB',
     route: 'VTR ↔ Torre SBS ↔ Rede',
     tower: 'Sim',
     detail: 'A ERB dá cobertura ampla, acesso ao despacho central e handover automático entre estações.',
@@ -17,7 +17,7 @@ const content = {
     detail: 'Comunicação direta entre rádios. Funciona fora da cobertura da ERB e em ocorrências locais.',
   },
   REPEATER: {
-    label: 'MODO REPEATER • PONTE DMO',
+    label: 'MODO REPEATER • REPETIDORA DMO',
     route: 'VTR A ↔ VTR Repetidora ↔ VTR B',
     tower: 'Não',
     detail: 'Uma viatura retransmite o DMO entre duas VTRs sem visada direta. O trecho tracejado indica o enlace direto bloqueado.',

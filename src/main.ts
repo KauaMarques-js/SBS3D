@@ -574,6 +574,7 @@ function bootstrap(): void {
     ],
     towers: towerNodes,
     vtrAgents: allVtrAgents,
+    isRepeaterPathBlocked: cityInfill.isRepeaterPathBlocked,
   });
   sceneManager.scene.add(rfSignal.group);
 

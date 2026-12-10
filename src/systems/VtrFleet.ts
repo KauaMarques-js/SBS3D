@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { PBRLibrary } from '../materials/pbrLibrary';
-import { RadioMode, SecurityForce } from '../presets/siteConfig';
+import { RADIO_MODE_COLORS, RadioMode, SecurityForce } from '../presets/siteConfig';
+import { buildVtrModel, buildVtrWheels } from './VtrModel';
+import { createVtrPaint } from './VtrPaint';
 
 type VtrRole = 'TMO' | 'DMO_PAIR' | 'REPEATER_HUB' | 'REPEATER_END' | 'GATEWAY_HUB' | 'GATEWAY_END';
 
@@ -15,8 +17,14 @@ export interface VtrSpec {
 export interface VtrAgent extends VtrSpec {
   readonly position: THREE.Vector3;
   readonly roofHeight: number;
+  readonly antennaPosition: THREE.Vector3;
+  readonly antennaNode: THREE.Mesh<THREE.OctahedronGeometry, THREE.MeshBasicMaterial>;
   readonly meshRoot: THREE.Object3D;
 }
+
+const FLASH_HZ = 7;
+const OTHER_LED = { PM_CR: 0x2984ff, CBMT: 0xffb42b, SISPEN: 0x2984ff } satisfies Record<SecurityForce, number>;
+const RED_LED = 0xff3429;
 
 export function createVtrFleet(
   pbr: PBRLibrary,
@@ -25,184 +33,182 @@ export function createVtrFleet(
 ) {
   const group = new THREE.Group();
   const disposables: Array<{ dispose(): void }> = [];
-  const trackGeo = <T extends THREE.BufferGeometry>(item: T): T => {
-    disposables.push(item);
-    return item;
+  const own = <T extends { dispose(): void }>(resource: T): T => {
+    disposables.push(resource);
+    return resource;
   };
-  const trackMat = <T extends THREE.Material>(item: T): T => {
-    disposables.push(item);
-    return item;
-  };
-  const carCabinMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x1e2630, roughness: 0.24, metalness: 0.25, envMapIntensity: 0.65,
+
+  const wheels = buildVtrWheels();
+  for (const geometry of Object.values(wheels)) own(geometry);
+  const rubber = own(new THREE.MeshStandardMaterial({ color: 0x282c32, roughness: 0.85 }));
+  const steel = own(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.3 }));
+  const trim = own(new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.20, roughness: 0.7 }));
+  const glass = own(new THREE.MeshStandardMaterial({
+    color: 0x15212d, metalness: 0.9, roughness: 0.1, envMapIntensity: 0.95,
   }));
+  const nodeGeo = own(new THREE.OctahedronGeometry(0.043));
+  const models = new Map<SecurityForce, ReturnType<typeof buildVtrModel> & { paintMat: THREE.MeshStandardMaterial }>();
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const vtrBodyGeo = trackGeo(new THREE.BoxGeometry(1.9, 0.64, 4.72));
-  const vtrCabinGeo = trackGeo(new THREE.BoxGeometry(1.76, 0.62, 2.02));
-  const vtrBedGeo = trackGeo(new THREE.BoxGeometry(1.68, 0.08, 1.5));
-  const vtrWheelGeo = trackGeo(new THREE.CylinderGeometry(0.35, 0.35, 0.24, 8));
-  vtrWheelGeo.rotateZ(Math.PI / 2);
-  const vtrBarGeo = trackGeo(new THREE.BoxGeometry(0.5, 0.12, 0.24));
-  const vtrShadowGeo = trackGeo(new THREE.PlaneGeometry(2.75, 5.4));
-  vtrShadowGeo.rotateX(-Math.PI / 2);
+  const shadowGeo = own(new THREE.PlaneGeometry(2.65, 5.25).rotateX(-Math.PI / 2));
+  const shadows = new THREE.InstancedMesh(shadowGeo, pbr.contactAORect, specs.length);
+  shadows.frustumCulled = false;
+  shadows.renderOrder = 3;
 
-  const tireMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.9, metalness: 0.04 })
-  );
+  // Os reflexos são pintados numa única malha instanciada, sem adicionar luzes à cena.
+  const reflectionGeo = own(new THREE.PlaneGeometry(4.4, 4).rotateX(-Math.PI / 2));
+  const colors = new Float32Array(specs.length * 3);
+  const phases = new Float32Array(specs.length);
+  reflectionGeo.setAttribute('aRight', new THREE.InstancedBufferAttribute(colors, 3));
+  reflectionGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+  const reflectionMaterial = own(new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uHz: { value: FLASH_HZ },
+      uReducedMotion: { value: 0 },
+      uRed: { value: new THREE.Color(RED_LED) },
+    },
+    vertexShader: `
+      attribute vec3 aRight;
+      attribute float aPhase;
+      varying vec2 vUv;
+      varying vec3 vRight;
+      varying float vPhase;
+      void main() {
+        vUv = uv;
+        vRight = aRight;
+        vPhase = aPhase;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uHz;
+      uniform float uReducedMotion;
+      uniform vec3 uRed;
+      varying vec2 vUv;
+      varying vec3 vRight;
+      varying float vPhase;
 
-  const buildMaterials = (force: SecurityForce) => {
-    // Skin da VTR vinculada automaticamente à força ativa (SISPEN / CBMT / PM_CR)
-    const vtrSkin =
-      force === 'SISPEN'
-        ? {
-          side: pbr.sispenVtrSide,
-          front: pbr.sispenVtrFront,
-          rear: pbr.sispenVtrRear,
-          roofHex: 0x24282e,
-          rightBarColor: 0x2563eb,
-          rightBarEmissive: 0x2578ff,
-        }
-        : force === 'CBMT'
-          ? {
-            side: pbr.cbmtVtrSide,
-            front: pbr.cbmtVtrFront,
-            rear: pbr.cbmtVtrRear,
-            roofHex: 0xb91c1c,
-            rightBarColor: 0xf59e0b,
-            rightBarEmissive: 0xfbbf24,
-          }
-          : {
-            side: pbr.crPoliceSide,
-            front: pbr.crPoliceFront,
-            rear: pbr.crPoliceRear,
-            roofHex: 0xebedf0,
-            rightBarColor: 0x2563eb,
-            rightBarEmissive: 0x2578ff,
-          };
+      float glow(vec2 p) {
+        return exp(-dot(p, p) * 4.8);
+      }
 
-    const roofMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: vtrSkin.roofHex, roughness: 0.48, metalness: 0.22 })
-    );
-    const vtrBodyMats: THREE.Material[] = [
-      vtrSkin.side,
-      vtrSkin.side,
-      roofMat,
-      pbr.darkSteel,
-      vtrSkin.front,
-      vtrSkin.rear,
-    ];
-    const vtrCabinMats: THREE.Material[] = [
-      vtrSkin.side,
-      vtrSkin.side,
-      roofMat,
-      pbr.darkSteel,
-      carCabinMat,
-      carCabinMat,
-    ];
+      void main() {
+        float cycle = 1.0 - abs(mod(uTime * uHz * 2.0 + vPhase, 2.0) - 1.0);
+        float red = mix(pow(cycle, 3.0), 0.22, uReducedMotion);
+        float other = mix(pow(1.0 - cycle, 3.0), 0.22, uReducedMotion);
+        vec2 p = (vUv - 0.5) * 2.0;
+        float leftGlow = glow(vec2((p.x + 0.48) * 2.0, p.y)) * red;
+        float rightGlow = glow(vec2((p.x - 0.48) * 2.0, p.y)) * other;
+        float intensity = (leftGlow + rightGlow) * 0.34;
+        if (intensity < 0.012) discard;
+        vec3 color = (uRed * leftGlow + vRight * rightGlow) / (leftGlow + rightGlow);
+        gl_FragColor = vec4(color, intensity);
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+  const reflections = new THREE.InstancedMesh(reflectionGeo, reflectionMaterial, specs.length);
+  reflections.frustumCulled = false;
+  reflections.renderOrder = 4;
+  group.add(shadows, reflections);
 
-    return { vtrSkin, vtrBodyMats, vtrCabinMats };
-  };
-  const materialsByForce = {
-    SISPEN: buildMaterials('SISPEN'),
-    CBMT: buildMaterials('CBMT'),
-    PM_CR: buildMaterials('PM_CR'),
-  };
-
-  const vehicles = specs.map((spec, idx) => {
-    const { vtrSkin, vtrBodyMats, vtrCabinMats } = materialsByForce[spec.force];
-    const g = new THREE.Group();
-    g.name = `PatrolVTR_${spec.id}`;
-    g.userData.vtrId = spec.id;
-
-    const body = new THREE.Mesh(vtrBodyGeo, vtrBodyMats);
-    body.position.set(0, 0.64, 0);
+  const light = (color: number) => own(new THREE.MeshPhysicalMaterial({
+    color, emissive: color, emissiveIntensity: 0.16, metalness: 0.06, roughness: 0.16,
+    clearcoat: 1, clearcoatRoughness: 0.06,
+  }));
+  const rgb = new THREE.Color();
+  const vehicles = specs.map((spec, index) => {
+    let model = models.get(spec.force);
+    if (!model) {
+      const built = buildVtrModel(spec.force);
+      for (const geometry of [built.paint, built.trim, built.glass, ...built.lights]) own(geometry);
+      model = {
+        ...built,
+        paintMat: own(new THREE.MeshStandardMaterial({
+          map: own(createVtrPaint(spec.force)),
+          metalness: spec.force === 'SISPEN' ? 0.4 : 0.23,
+          roughness: spec.force === 'SISPEN' ? 0.6 : 0.43,
+        })),
+      };
+      models.set(spec.force, model);
+    }
+    const root = new THREE.Group();
+    root.name = `PatrolVTR_${spec.id}`;
+    const body = new THREE.Mesh(model.paint, model.paintMat);
     body.castShadow = true;
     body.receiveShadow = true;
-    g.add(body);
-
-    const cabin = new THREE.Mesh(vtrCabinGeo, vtrCabinMats);
-    cabin.position.set(0, 1.25, 0.16);
-    cabin.castShadow = true;
-    g.add(cabin);
-
-    const bed = new THREE.Mesh(vtrBedGeo, pbr.darkSteel);
-    bed.position.set(0, 0.96, -1.55);
-    g.add(bed);
-
-    const redMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xff3b30,
-        emissive: 0xff2b20,
-        emissiveIntensity: 1.4,
-        roughness: 0.2,
-      })
+    const node = new THREE.Mesh(nodeGeo, own(new THREE.MeshBasicMaterial({
+      color: new THREE.Color(RADIO_MODE_COLORS[spec.radioMode]).multiplyScalar(0.35),
+      toneMapped: false,
+    })));
+    node.position.copy(model.antennaTip);
+    const redMat = light(RED_LED);
+    const otherMat = light(OTHER_LED[spec.force]);
+    root.add(
+      body, new THREE.Mesh(model.trim, trim), new THREE.Mesh(model.glass, glass),
+      new THREE.Mesh(wheels.tires, rubber), new THREE.Mesh(wheels.steel, steel),
+      new THREE.Mesh(model.lights[0], redMat), new THREE.Mesh(model.lights[1], otherMat), node,
     );
-    const blueMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: vtrSkin.rightBarColor,
-        emissive: vtrSkin.rightBarEmissive,
-        emissiveIntensity: 1.4,
-        roughness: 0.2,
-      })
-    );
+    root.traverse((object) => { object.userData.vtrId = spec.id; });
+    group.add(root);
 
-    const barL = new THREE.Mesh(vtrBarGeo, redMat);
-    barL.position.set(-0.26, 1.63, 0.36);
-    g.add(barL);
+    const phase = (index * 0.41) % 2;
+    rgb.setHex(OTHER_LED[spec.force]).toArray(colors, index * 3);
+    phases[index] = phase;
 
-    const barR = new THREE.Mesh(vtrBarGeo, blueMat);
-    barR.position.set(0.26, 1.63, 0.36);
-    g.add(barR);
-
-    [
-      [-0.92, 1.42],
-      [0.92, 1.42],
-      [-0.92, -1.42],
-      [0.92, -1.42],
-    ].forEach(([wx, wz]) => {
-      const w = new THREE.Mesh(vtrWheelGeo, tireMat);
-      w.position.set(wx, 0.35, wz);
-      g.add(w);
-    });
-
-    const shadow = new THREE.Mesh(vtrShadowGeo, pbr.contactAORect);
-    shadow.position.set(0, 0.04, 0);
-    shadow.renderOrder = 3;
-    shadow.userData.ignoreRaycast = true;
-    g.add(shadow);
-
-    g.traverse((object) => { object.userData.vtrId = spec.id; });
-    group.add(g);
-
-    return {
-      agent: {
-        ...spec,
-        meshRoot: g,
-        position: new THREE.Vector3(),
-        roofHeight: 1.72,
-      },
-      root: g,
-      redMat,
-      blueMat,
-      phase: idx * 2.1,
+    const agent: VtrAgent = {
+      ...spec, meshRoot: root, position: new THREE.Vector3(),
+      roofHeight: model.antennaTip.y - 0.47,
+      antennaPosition: new THREE.Vector3(), antennaNode: node,
     };
+    return { agent, root, redMat, otherMat, phase, tip: model.antennaTip };
   });
 
   const [ox, oy, oz] = worldOffset;
-  const agents: VtrAgent[] = vehicles.map((vehicle) => vehicle.agent);
+  const spot = new THREE.Object3D();
+  const agents = vehicles.map((vehicle) => vehicle.agent);
   return {
     group,
     agents,
     move(index: number, x: number, y: number, z: number, yaw: number, elapsed: number): void {
       const vehicle = vehicles[index];
+      const { agent, tip } = vehicle;
       vehicle.root.position.set(x, y, z);
       vehicle.root.rotation.y = yaw;
-      vehicle.agent.position.set(x + ox, y + oy, z + oz);
-      const blink = Math.sin(elapsed * 9.5 + vehicle.phase);
-      vehicle.redMat.emissiveIntensity = blink > 0 ? 2.1 : 0.25;
-      vehicle.blueMat.emissiveIntensity = blink <= 0 ? 2.1 : 0.25;
+      agent.position.set(x + ox, y + oy, z + oz);
+      agent.antennaPosition.set(
+        agent.position.x + tip.z * Math.sin(yaw),
+        agent.position.y + tip.y,
+        agent.position.z + tip.z * Math.cos(yaw)
+      );
+      const blink = THREE.MathUtils.pingpong(elapsed * FLASH_HZ * 2 + vehicle.phase);
+      const red = reduceMotion.matches ? 0.22 : blink ** 3;
+      const other = reduceMotion.matches ? 0.22 : (1 - blink) ** 3;
+      vehicle.redMat.emissiveIntensity = 0.18 + 2.9 * red;
+      vehicle.otherMat.emissiveIntensity = 0.18 + 2.9 * other;
+
+      spot.position.set(x, y + 0.028, z);
+      spot.rotation.y = yaw;
+      spot.updateMatrix();
+      shadows.setMatrixAt(index, spot.matrix);
+      spot.position.y += 0.008;
+      spot.updateMatrix();
+      reflections.setMatrixAt(index, spot.matrix);
+    },
+    update(elapsed: number): void {
+      reflectionMaterial.uniforms.uTime.value = elapsed;
+      reflectionMaterial.uniforms.uReducedMotion.value = Number(reduceMotion.matches);
+      shadows.instanceMatrix.needsUpdate = true;
+      reflections.instanceMatrix.needsUpdate = true;
     },
     dispose() {
+      shadows.dispose();
+      reflections.dispose();
       for (const item of disposables) item.dispose();
     },
   };

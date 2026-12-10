@@ -23,6 +23,7 @@ export interface CityConnectorInfillResult {
   treeSpots: ExtraTreeSpot[];
   vtrAgents: readonly VtrAgent[];
   exclusionZones: ExclusionZone[];
+  isRepeaterPathBlocked(from: THREE.Vector3, to: THREE.Vector3): boolean;
   update(elapsedSeconds: number, deltaSeconds: number): void;
   dispose(): void;
 }
@@ -288,7 +289,7 @@ export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean,
   const convoyRoads = convoyCorners.map((point, i) =>
     new THREE.LineCurve3(point, convoyCorners[(i + 1) % convoyCorners.length])
   );
-  const convoyRoute = sampleCityTrafficRoute(buildCityTrafficRoute(convoyRoads, 1));
+  const convoyRoute = sampleCityTrafficRoute(buildCityTrafficRoute(convoyRoads, hasBtHighway ? 1 : -1));
   let convoyDistance = 0;
   const carsPerDirection = 8;
   const routeCarCount = carsPerDirection * ringTraffic.length;
@@ -772,12 +773,24 @@ export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean,
     pushValleyTree(tx, tz, 0.95 + rng() * 0.42);
   }
 
-  // A repetidora fica na esquina, nas duas visadas livres em torno da quadra.
-  const repeaterPositions = [
-    { x: -54.1, z: 121.5, yaw: Math.PI },
-    { x: -50.5, z: 133.6, yaw: Math.PI / 2 },
-    { x: -25, z: 133.6, yaw: Math.PI / 2 },
+  const repeaterCorners = [
+    new THREE.Vector3(-56, 0, 174.6),
+    new THREE.Vector3(-56, 0, 135.5),
+    new THREE.Vector3(0, 0, 135.5),
+    new THREE.Vector3(0, 0, 174.6),
   ];
+  const repeaterRoads = repeaterCorners.map((corner, index) =>
+    new THREE.LineCurve3(corner, repeaterCorners[(index + 1) % repeaterCorners.length])
+  );
+  const repeaterRoute = sampleCityTrafficRoute(buildCityTrafficRoute(repeaterRoads, 1));
+  let repeaterDistance = 24;
+  const repeaterObstacles = placedBoxes
+    .filter((box) => box.xMin >= -56 && box.xMax <= 0 && box.zMin >= 135.5 && box.zMax <= 174.6)
+    .map((box) => new THREE.Box3(new THREE.Vector3(box.xMin, 0, box.zMin), new THREE.Vector3(box.xMax, 3.2, box.zMax)));
+  const repeaterRay = new THREE.Ray();
+  const repeaterHit = new THREE.Vector3();
+
+  // O corredor do Gateway é estreito. As viaturas operam nos pontos de rádio do pátio.
   const prisonCenterX = (SISPEN_PRISON_BOUNDS.xMin + 1 + SISPEN_PRISON_BOUNDS.xMax - 0.8) * 0.5;
   const gatewayY = hasBtFacility ? Math.max(0, getTerrainHeight(prisonCenterX, -23)) + 0.07 : 0.08;
   const gatewayPositions = hasBtFacility
@@ -838,22 +851,16 @@ export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean,
       const yaw = samplePose(convoyRoute, convoyDistance + index * 22);
       vtrFleet.move(index + 4, point.x, point.y, point.z, yaw, elapsed);
     }
+    repeaterDistance = (repeaterDistance + 5.4 * dt) % repeaterRoute.length;
     for (let index = 0; index < 3; index++) {
-      const repeater = repeaterPositions[index];
-      // As patrulhas curtas mantêm a quadra entre os terminais e a visada da repetidora.
-      const patrol = 1.8 * Math.sin(elapsed * 0.55 + index);
-      const rx = repeater.x + (index === 0 ? 0 : patrol);
-      const rz = repeater.z + (index === 0 ? patrol : 0);
-      vtrFleet.move(index + 6, rx, 0.08, rz, repeater.yaw, elapsed);
+      const yaw = samplePose(repeaterRoute, repeaterDistance + index * 18);
+      vtrFleet.move(index + 6, point.x, point.y, point.z, yaw, elapsed);
 
       const gateway = gatewayPositions[index];
-      // As viaturas manobram juntas dentro do corredor, longe da muralha.
-      const maneuver = 0.5 * (1 - Math.cos(elapsed * 0.9));
-      const gx = gateway.x + (hasBtFacility ? maneuver : 0);
-      const gz = gateway.z + (hasBtFacility ? 0 : maneuver);
-      vtrFleet.move(index + 9, gx, gatewayY, gz, gateway.yaw, elapsed);
+      vtrFleet.move(index + 9, gateway.x, gatewayY, gateway.z, gateway.yaw, elapsed);
     }
 
+    vtrFleet.update(elapsed);
     routeBodies.instanceMatrix.needsUpdate = true;
     routeCabins.instanceMatrix.needsUpdate = true;
     routeShadows.instanceMatrix.needsUpdate = true;
@@ -865,6 +872,17 @@ export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean,
     treeSpots,
     vtrAgents: vtrFleet.agents,
     exclusionZones,
+    isRepeaterPathBlocked(from, to) {
+      repeaterRay.origin.copy(from);
+      repeaterRay.direction.subVectors(to, from);
+      const distanceSquared = repeaterRay.direction.lengthSq();
+      repeaterRay.direction.normalize();
+      for (const obstacle of repeaterObstacles) {
+        if (repeaterRay.intersectBox(obstacle, repeaterHit) &&
+            from.distanceToSquared(repeaterHit) < distanceSquared) return true;
+      }
+      return false;
+    },
     update(elapsedSeconds: number, deltaSeconds: number) {
       updateFixedRouteTraffic(elapsedSeconds, deltaSeconds);
     },
