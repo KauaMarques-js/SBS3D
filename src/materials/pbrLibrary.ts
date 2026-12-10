@@ -350,8 +350,8 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   };
 
   // Laranja-sinalização levemente queimado pelo sol (#c95a2b / #b85024) + branco fosco (#dcdcd6)
-  const orangeSteel = buildPaintedSteelMaps('#c95a2b', '#d98552', '#7a3b1e', 101, 1, 2);
-  const whiteSteel = buildPaintedSteelMaps('#dcdcd6', '#cbc8be', '#856248', 202, 1, 2);
+  const orangeSteel = buildPaintedSteelMaps('#e8431a', '#ff6b3d', '#8f2510', 101, 1, 2);
+  const whiteSteel = buildPaintedSteelMaps('#f6f8fa', '#ffffff', '#c7cfd6', 202, 1, 2);
 
   // ---------------------------------------------------------------------------
   // 2b. Grade Metálica Industrial (Bar Grating) para Plataformas da Torre
@@ -808,11 +808,13 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
     new THREE.MeshStandardMaterial({
       map: orangeSteel.map,
       normalMap: orangeSteel.normalMap,
-      normalScale: new THREE.Vector2(0.35, 0.35),
+      normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: orangeSteel.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.22,
-      envMapIntensity: 0.65,
+      roughness: 0.56,
+      metalness: 0.18,
+      envMapIntensity: 1.05,
+      emissive: new THREE.Color(0x521608),
+      emissiveIntensity: 0.36,
     })
   );
 
@@ -820,11 +822,13 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
     new THREE.MeshStandardMaterial({
       map: whiteSteel.map,
       normalMap: whiteSteel.normalMap,
-      normalScale: new THREE.Vector2(0.32, 0.32),
+      normalScale: new THREE.Vector2(0.28, 0.28),
       roughnessMap: whiteSteel.roughnessMap,
-      roughness: 1.0,
-      metalness: 0.16,
-      envMapIntensity: 0.6,
+      roughness: 0.52,
+      metalness: 0.14,
+      envMapIntensity: 1.0,
+      emissive: new THREE.Color(0x28323d),
+      emissiveIntensity: 0.24,
     })
   );
 
@@ -1026,10 +1030,12 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
     new THREE.MeshPhysicalMaterial({
       map: fgMap,
       roughnessMap: fgRoughTex,
-      roughness: 0.65,
-      metalness: 0.03,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.36,
+      roughness: 0.42,
+      metalness: 0.04,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.28,
+      emissive: new THREE.Color(0x24303f),
+      emissiveIntensity: 0.22,
     })
   );
 
@@ -1158,11 +1164,11 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
 
   const beaconRed = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      emissive: 0xff1e1e,
-      emissiveIntensity: 2.2,
-      roughness: 0.22,
-      metalness: 0.1,
+      color: 0xff2a2a,
+      emissive: 0xff2211,
+      emissiveIntensity: 3.4,
+      roughness: 0.18,
+      metalness: 0.08,
     })
   );
 

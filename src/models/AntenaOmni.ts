@@ -7,180 +7,186 @@ import {
   getTowerHalfWidthAtY,
 } from './TorreTransmissao';
 
+/** Comprimento real do braço afastador (outrigger) da Antena Omni a partir da face da torre */
+export const TOWER_OMNI_ARM_LENGTH = 3.2;
+
 /**
- * [01] ANTENA OMNI
- * Posicionada no topo/braço lateral superior da torre:
- * - Haste cilíndrica em fibra de vidro branca levemente desgastada
- * - Suportes metálicos galvanizados afastadores com abraçadeiras e parafusos
- * - Conector coaxial inferior com vedação e cabo jumper RF descendo ao esteiramento
+ * [01] ANTENA OMNI (SCLLC356-HTBLDF — 380–430 MHz)
+ * Fiel às fotos reais e ao Memorial RISP Mato Grosso:
+ * - Braço afastador metálico longo (~3,2 m) com treliça/mão-francesa reforçada afastando a antena do aço da torre
+ * - Haste omnidirecional esguia em fibra de vidro branca (~4,6 m de comprimento, diâmetro fino realista)
+ * - BT: 1 antena Omni (TX/RX) | MT: 3 antenas (2 RX opostas + 1 TX escalonada abaixo) | AT: 4 antenas
  */
 export function buildAntenaOmni(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.Group {
   const group = new THREE.Group();
   group.name = 'Equipment_01_AntenaOmni';
 
-  const mountY = TOWER_OMNI_MOUNT_Y;
-  const legHalf = getTowerHalfWidthAtY(mountY);
+  const baseMountY = TOWER_OMNI_MOUNT_Y;
 
-  // Distribuição das antenas omnidirecionais por padrão:
-  // - BT: 2 hastes simétricas (+X / -X)
-  // - MT (Memorial RISP 4.2): 3 antenas (1 TX + 2 RX para diversidade) a 0°, 120°, 240°
-  // - AT (MT expandido): 4 antenas omnidirecionais a 0°, 90°, 180°, 270°
-  const antennas: Array<{ angle: number; radius: number; height: number }> =
+  const antennas: Array<{ angle: number; yOffset: number; radius: number; height: number }> =
     tier === 'AT'
       ? [
-          { angle: 0, radius: 0.078, height: 4.6 },
-          { angle: Math.PI / 2, radius: 0.074, height: 4.35 },
-          { angle: Math.PI, radius: 0.074, height: 4.35 },
-          { angle: (3 * Math.PI) / 2, radius: 0.074, height: 4.35 },
+          { angle: 0, yOffset: 0, radius: 0.046, height: 4.7 },
+          { angle: Math.PI, yOffset: 0, radius: 0.046, height: 4.7 },
+          { angle: Math.PI / 2, yOffset: -2.8, radius: 0.044, height: 4.5 },
+          { angle: (3 * Math.PI) / 2, yOffset: -2.8, radius: 0.044, height: 4.5 },
         ]
       : tier === 'MT'
         ? [
-            { angle: 0, radius: 0.078, height: 4.6 },
-            { angle: (2 * Math.PI) / 3, radius: 0.072, height: 4.25 },
-            { angle: (4 * Math.PI) / 3, radius: 0.072, height: 4.25 },
+            // 2 antenas RX em lados opostos no módulo branco + 1 antena TX escalonada logo abaixo (fiel à foto real)
+            { angle: 0, yOffset: 0, radius: 0.046, height: 4.7 },
+            { angle: Math.PI, yOffset: 0, radius: 0.046, height: 4.7 },
+            { angle: Math.PI / 2, yOffset: -3.2, radius: 0.046, height: 4.6 },
           ]
         : [
-            { angle: 0, radius: 0.078, height: 4.6 },
-            { angle: Math.PI, radius: 0.07, height: 4.15 },
+            // ERB-BT (Memorial RISP): 1 antena Omni TX/RX em braço afastador longo
+            { angle: 0, yOffset: 0, radius: 0.046, height: 4.6 },
           ];
 
-  antennas.forEach(({ angle, radius, height }) => {
+  antennas.forEach(({ angle, yOffset, radius, height }) => {
+    const mountY = baseMountY + yOffset;
+    const legHalf = getTowerHalfWidthAtY(mountY);
     const dirX = Math.cos(angle);
     const dirZ = Math.sin(angle);
+    const perpX = -dirZ;
+    const perpZ = dirX;
+
     const innerX = dirX * legHalf;
     const innerZ = dirZ * legHalf;
-    const outerX = dirX * (legHalf + 1.08);
-    const outerZ = dirZ * (legHalf + 1.08);
+    const outerX = dirX * (legHalf + TOWER_OMNI_ARM_LENGTH);
+    const outerZ = dirZ * (legHalf + TOWER_OMNI_ARM_LENGTH);
 
-    // Dois braços afastadores galvanizados + mão-francesa diagonal
+    // Braço afastador longo treliçado (2 longarinas horizontais + mão-francesa diagonal + travamentos)
+    const armH = 0.42;
     group.add(
       createStrut(
         new THREE.Vector3(innerX, mountY, innerZ),
         new THREE.Vector3(outerX, mountY, outerZ),
-        0.034,
+        0.028,
         pbr.galvanized,
-        8
+        7
       )
     );
     group.add(
       createStrut(
-        new THREE.Vector3(innerX, mountY + 0.92, innerZ),
-        new THREE.Vector3(outerX, mountY + 0.92, outerZ),
-        0.034,
-        pbr.galvanized,
-        8
-      )
-    );
-    group.add(
-      createStrut(
-        new THREE.Vector3(innerX, mountY - 0.55, innerZ),
-        new THREE.Vector3(outerX - dirX * 0.15, mountY, outerZ - dirZ * 0.15),
+        new THREE.Vector3(innerX, mountY + armH, innerZ),
+        new THREE.Vector3(outerX, mountY + armH, outerZ),
         0.024,
         pbr.galvanized,
-        6
+        7
       )
     );
 
-    // Tubo vertical de fixação (mastro) na ponta dos braços
+    // Mão-francesa diagonal dupla saindo dos montantes da torre até 72% do braço longo
+    const braceDist = TOWER_OMNI_ARM_LENGTH * 0.72;
+    const braceOutX = innerX + dirX * braceDist;
+    const braceOutZ = innerZ + dirZ * braceDist;
+    [-0.38, 0.38].forEach((sideOff) => {
+      group.add(
+        createStrut(
+          new THREE.Vector3(innerX + perpX * sideOff, mountY - 1.05, innerZ + perpZ * sideOff),
+          new THREE.Vector3(braceOutX, mountY, braceOutZ),
+          0.02,
+          pbr.galvanized,
+          6
+        )
+      );
+    });
+
+    // Travamentos verticais e diagonais leves ao longo do braço afastador
+    [0.32, 0.64, 0.96].forEach((frac) => {
+      const px = innerX + dirX * (TOWER_OMNI_ARM_LENGTH * frac);
+      const pz = innerZ + dirZ * (TOWER_OMNI_ARM_LENGTH * frac);
+      group.add(
+        createStrut(
+          new THREE.Vector3(px, mountY, pz),
+          new THREE.Vector3(px, mountY + armH, pz),
+          0.015,
+          pbr.galvanized,
+          5
+        )
+      );
+    });
+
+    // Tubo vertical curto (suporte da base) na ponta do braço longo
     const mastPole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.042, 1.45, 10),
+      new THREE.CylinderGeometry(0.03, 0.03, 0.95, 8),
       pbr.galvanized
     );
-    mastPole.position.set(outerX, mountY + 0.45, outerZ);
+    mastPole.position.set(outerX, mountY + 0.32, outerZ);
     mastPole.castShadow = true;
     group.add(mastPole);
 
-    // Abraçadeiras duplas galvanizadas (na torre e no suporte da antena)
-    [mountY, mountY + 0.92].forEach((cy) => {
-      const towerClamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.18), pbr.darkSteel);
+    // Abraçadeiras na torre e na ponta do braço
+    [mountY, mountY + armH].forEach((cy) => {
+      const towerClamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.16), pbr.darkSteel);
       towerClamp.position.set(innerX, cy, innerZ);
       towerClamp.rotation.y = -angle;
       group.add(towerClamp);
 
       const antennaClamp = new THREE.Mesh(
-        new THREE.CylinderGeometry(radius + 0.028, radius + 0.028, 0.1, 12),
+        new THREE.CylinderGeometry(radius + 0.022, radius + 0.022, 0.08, 10),
         pbr.galvanized
       );
-      antennaClamp.position.set(outerX, cy + 0.14, outerZ);
+      antennaClamp.position.set(outerX, cy + 0.08, outerZ);
       group.add(antennaClamp);
-
-      // Parafuso de aperto da abraçadeira
-      const bolt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.015, 0.16, 6),
-        pbr.chromeFastener
-      );
-      bolt.rotation.z = Math.PI / 2;
-      bolt.rotation.y = -angle;
-      bolt.position.set(
-        outerX - dirX * 0.07 - dirZ * 0.05,
-        cy + 0.14,
-        outerZ - dirZ * 0.07 + dirX * 0.05
-      );
-      group.add(bolt);
     });
 
     // Base metálica usinada da Antena Omni
     const baseSleeve = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 1.12, radius * 1.18, 0.56, 14),
+      new THREE.CylinderGeometry(radius * 1.15, radius * 1.22, 0.44, 12),
       pbr.galvanized
     );
-    baseSleeve.position.set(outerX, mountY + 0.45, outerZ);
+    baseSleeve.position.set(outerX, mountY + 0.34, outerZ);
     baseSleeve.castShadow = true;
     group.add(baseSleeve);
 
-    // Haste cilíndrica em fibra de vidro branca levemente desgastada
+    // Haste cilíndrica esguia em fibra de vidro branca (proporção fiel à SCLLC356-HTBLDF nas fotos)
     const radome = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.84, radius, height, 18),
-      pbr.whiteFiberglass
+      new THREE.CylinderGeometry(radius * 0.78, radius, height, 14),
+      pbr.radomeWhite
     );
-    radome.position.set(outerX, mountY + 0.72 + height * 0.5, outerZ);
+    radome.position.set(outerX, mountY + 0.56 + height * 0.5, outerZ);
     radome.castShadow = true;
     radome.receiveShadow = true;
     group.add(radome);
 
-    // Ponteira aerodinâmica superior + anel de vedação
+    // Ponteira superior fina
     const tipCap = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * 0.84, 14, 10),
-      pbr.whiteFiberglass
+      new THREE.SphereGeometry(radius * 0.78, 10, 8),
+      pbr.radomeWhite
     );
-    tipCap.position.set(outerX, mountY + 0.72 + height, outerZ);
+    tipCap.position.set(outerX, mountY + 0.56 + height, outerZ);
     group.add(tipCap);
 
-    // Conector coaxial metálico 7-16 DIN + bota de vedação preta na base
-    const coaxConn = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.028, 0.14, 10),
-      pbr.chromeFastener
-    );
-    coaxConn.position.set(outerX, mountY + 0.1, outerZ);
-    group.add(coaxConn);
-
+    // Conector coaxial 7-16 DIN + bota de vedação preta + cabo jumper seguindo pelo braço até o esteiramento
     const weatherBoot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.034, 0.026, 0.18, 10),
+      new THREE.CylinderGeometry(0.026, 0.02, 0.18, 8),
       pbr.blackCable
     );
-    weatherBoot.position.set(outerX, mountY - 0.06, outerZ);
+    weatherBoot.position.set(outerX, mountY - 0.04, outerZ);
     group.add(weatherBoot);
 
-    // Cabo jumper coaxial RF fazendo loop de gotejamento e entrando no esteiramento vertical
     group.add(
       createCable(
         [
-          new THREE.Vector3(outerX, mountY - 0.14, outerZ),
-          new THREE.Vector3(outerX - dirX * 0.14, mountY - 0.56, outerZ - dirZ * 0.14 + 0.12),
-          new THREE.Vector3(innerX + dirX * 0.1, mountY - 0.65, innerZ + 0.16),
-          new THREE.Vector3(TOWER_TRAY_X, mountY - 0.85, 0.12),
+          new THREE.Vector3(outerX, mountY - 0.12, outerZ),
+          new THREE.Vector3(outerX - dirX * 0.25, mountY - 0.38, outerZ - dirZ * 0.25),
+          new THREE.Vector3(innerX + dirX * 1.2, mountY - 0.12, innerZ + dirZ * 1.2),
+          new THREE.Vector3(innerX, mountY - 0.18, innerZ),
+          new THREE.Vector3(TOWER_TRAY_X, mountY - 0.48, 0.1),
         ],
-        0.03,
+        0.024,
         pbr.blackCable,
-        16,
-        7
+        18,
+        6
       )
     );
   });
 
-  // Hitbox invisível confortável no topo da torre para seleção limpa de 01 mesmo na visão geral
-  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(6.4, 6.2, 2.4), pbr.hitProxyMaterial);
-  hitProxy.position.set(0, mountY + 2.5, 0);
+  // Hitbox invisível confortável cobrindo os braços afastadores longos e as hastes Omni
+  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 8.2, 8.6), pbr.hitProxyMaterial);
+  hitProxy.position.set(0, baseMountY + 1.4, 0);
   hitProxy.userData.isHitProxy = true;
   group.add(hitProxy);
 

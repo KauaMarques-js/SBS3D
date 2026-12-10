@@ -36,6 +36,7 @@ import {
 } from './environment/Vegetation';
 import { PBRLibrary, createPBRLibrary } from './materials/pbrLibrary';
 import { SBSAssembly, buildSBSStation } from './models';
+import { TOWER_OMNI_ARM_LENGTH } from './models/AntenaOmni';
 import {
   TOWER_LINK_MOUNT_Y,
   TOWER_OMNI_MOUNT_Y,
@@ -182,16 +183,47 @@ function bootstrap(): void {
   const bootCurtain = document.getElementById('boot-curtain');
   const topControlsBar = document.getElementById('top-controls-bar');
   const topMenuBtn = document.getElementById('top-menu-btn') as HTMLButtonElement | null;
+  const topTierSwitcher = document.getElementById('top-tier-switcher');
+  const topTierModeBtn = document.getElementById('top-tier-mode-btn') as HTMLButtonElement | null;
+  const topTierModeLabel = document.getElementById('top-tier-mode-label');
+  const tierPanelDrawer = document.getElementById('tier-panel-drawer');
+  const tierDrawerCollapseBtn = document.getElementById(
+    'tier-drawer-collapse-btn'
+  ) as HTMLButtonElement | null;
   const topForceLabel = document.getElementById('top-force-label');
   const topTierPills = Array.from(
     document.querySelectorAll<HTMLButtonElement>('#top-tier-switcher .top-tier-pill')
   );
+  const tierDrawerCards = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#tier-panel-drawer .tier-drawer-card')
+  );
   let topBarTween: gsap.core.Tween | null = null;
+  let drawerTween: gsap.core.Tween | null = null;
+  let isTopBarShown = false;
+
+  const savedTierMode = (() => {
+    try {
+      return window.localStorage.getItem('sbs3d_tier_panel_mode');
+    } catch {
+      return null;
+    }
+  })();
+  let isTierPanelExpanded =
+    savedTierMode === 'compact'
+      ? false
+      : savedTierMode === 'expanded'
+        ? true
+        : window.innerWidth >= 768;
 
   if (topControlsBar) {
     gsap.set(topControlsBar, { autoAlpha: 0, y: -10 });
     topControlsBar.addEventListener('pointerdown', (e) => e.stopPropagation());
     topControlsBar.addEventListener('pointerup', (e) => e.stopPropagation());
+  }
+  if (tierPanelDrawer) {
+    gsap.set(tierPanelDrawer, { autoAlpha: 0, y: -10 });
+    tierPanelDrawer.addEventListener('pointerdown', (e) => e.stopPropagation());
+    tierPanelDrawer.addEventListener('pointerup', (e) => e.stopPropagation());
   }
 
   const syncTopControls = (cfg: SiteSceneConfig): void => {
@@ -199,6 +231,15 @@ function bootstrap(): void {
       const active = btn.dataset.tier === cfg.tier;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-checked', String(active));
+    });
+    tierDrawerCards.forEach((card) => {
+      const active = card.dataset.tier === cfg.tier;
+      card.classList.toggle('is-active', active);
+      card.setAttribute('aria-checked', String(active));
+      const statusEl = card.querySelector('.tier-drawer-status');
+      if (statusEl) {
+        statusEl.textContent = active ? 'SELECIONADO / ATIVO' : 'Disponível';
+      }
     });
     if (topForceLabel) {
       topForceLabel.textContent = SECURITY_FORCE_META[cfg.force].shortBadge;
@@ -498,14 +539,14 @@ function bootstrap(): void {
   // 5. Enlaces micro-ondas entre parabólicas (05) + Cobertura 360° e handover de VTRs pela Omni (01)
   sceneManager.scene.updateMatrixWorld(true);
 
-  const omniOutX = getTowerHalfWidthAtY(TOWER_OMNI_MOUNT_Y) + 1.08;
+  const omniOutX = getTowerHalfWidthAtY(TOWER_OMNI_MOUNT_Y) + TOWER_OMNI_ARM_LENGTH;
   const omniPos = (
     off: readonly [number, number, number],
     side: 1 | -1
   ): THREE.Vector3 =>
     new THREE.Vector3(
       off[0] + side * omniOutX,
-      off[1] + TOWER_OMNI_MOUNT_Y + (side === 1 ? 3.25 : 3.05),
+      off[1] + TOWER_OMNI_MOUNT_Y + 4.85,
       off[2]
     );
 
@@ -553,12 +594,53 @@ function bootstrap(): void {
   );
   syncTopControls(initialConfig);
 
+  const syncTierDrawerVisibility = (animate = true): void => {
+    const showDrawer = isTopBarShown && isTierPanelExpanded;
+    topTierSwitcher?.classList.toggle('is-hidden-by-drawer', isTierPanelExpanded);
+    if (topTierModeBtn) {
+      topTierModeBtn.classList.toggle('is-expanded', isTierPanelExpanded);
+      topTierModeBtn.setAttribute('aria-expanded', String(isTierPanelExpanded));
+    }
+    if (topTierModeLabel) {
+      topTierModeLabel.textContent = isTierPanelExpanded ? 'Simplificar' : 'Detalhar';
+    }
+    if (!tierPanelDrawer) return;
+
+    drawerTween?.kill();
+    tierPanelDrawer.classList.toggle('is-visible', showDrawer);
+    tierPanelDrawer.setAttribute('aria-hidden', String(!showDrawer));
+    if (tierDrawerCollapseBtn) tierDrawerCollapseBtn.disabled = !showDrawer;
+    tierDrawerCards.forEach((card) => {
+      card.disabled = !showDrawer;
+    });
+
+    const dur = !animate || camCtrl.isReducedMotion() ? 0.01 : showDrawer ? 0.28 : 0.18;
+    drawerTween = gsap.to(tierPanelDrawer, {
+      autoAlpha: showDrawer ? 1 : 0,
+      y: showDrawer ? 0 : -10,
+      duration: dur,
+      ease: showDrawer ? 'power3.out' : 'power2.in',
+    });
+  };
+
+  const setTierPanelExpanded = (expanded: boolean): void => {
+    isTierPanelExpanded = expanded;
+    try {
+      window.localStorage.setItem('sbs3d_tier_panel_mode', expanded ? 'expanded' : 'compact');
+    } catch {
+      // Ignora restrições de storage
+    }
+    syncTierDrawerVisibility(true);
+  };
+
   const setTopBarVisible = (visible: boolean): void => {
+    isTopBarShown = visible;
     if (!topControlsBar) return;
     topBarTween?.kill();
     topControlsBar.classList.toggle('is-visible', visible);
     topControlsBar.setAttribute('aria-hidden', String(!visible));
     if (topMenuBtn) topMenuBtn.disabled = !visible;
+    if (topTierModeBtn) topTierModeBtn.disabled = !visible;
     topTierPills.forEach((btn) => {
       btn.disabled = !visible;
     });
@@ -570,6 +652,7 @@ function bootstrap(): void {
       duration: dur,
       ease: visible ? 'power3.out' : 'power2.in',
     });
+    syncTierDrawerVisibility(true);
   };
 
   // Snapshotters por estação (criados sob demanda ao abrir "Ficha técnica completa")
@@ -845,6 +928,26 @@ function bootstrap(): void {
         switchTier(targetTier);
       }
     });
+  });
+
+  tierDrawerCards.forEach((card) => {
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetTier = card.dataset.tier as SiteTier | undefined;
+      if (targetTier) {
+        switchTier(targetTier);
+      }
+    });
+  });
+
+  topTierModeBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setTierPanelExpanded(!isTierPanelExpanded);
+  });
+
+  tierDrawerCollapseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setTierPanelExpanded(false);
   });
 
   startMenu = new StartMenu(beginExperience, switchTier, getCurrentSiteTier());

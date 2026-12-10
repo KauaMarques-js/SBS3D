@@ -3,7 +3,7 @@ import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
 import { SiteTier } from '../presets/siteConfig';
 import { MT_CABINET_ORIGIN } from './variants/mt/Gabinete41UMT';
 
-export const BT_ERB_ORIGIN = new THREE.Vector3(2.52, 33.05, 0.28);
+export const BT_ERB_ORIGIN = new THREE.Vector3(1.92, 33.05, 0.28);
 
 /**
  * [03] RÁDIO / ERB BT (TELTRONIC) ou BSR TETRA (MT / AT)

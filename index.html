@@ -20,7 +20,7 @@
   <!-- Cortina rápida de inicialização (desaparece no 1º frame) -->
   <div id="boot-curtain" aria-hidden="true"></div>
 
-  <!-- Barra discreta superior esquerda: Retornar ao Menu + Seletor compacto BT • MT • AT -->
+  <!-- Barra discreta superior esquerda: Retornar ao Menu + Seletor compacto BT • MT • AT + Alternar Modo -->
   <div id="top-controls-bar" class="top-controls-bar" aria-hidden="true">
     <button id="top-menu-btn" class="top-menu-btn" type="button" aria-label="Voltar ao menu inicial" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
@@ -46,8 +46,67 @@
       </button>
     </div>
 
-
+    <button id="top-tier-mode-btn" class="top-mode-btn" type="button" aria-expanded="false"
+      aria-controls="tier-panel-drawer" title="Alternar entre seletor simplificado e painel detalhado" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="4" rx="1" />
+        <rect x="3" y="10" width="18" height="4" rx="1" />
+        <rect x="3" y="16" width="18" height="4" rx="1" />
+      </svg>
+      <span id="top-tier-mode-label">Detalhar</span>
+    </button>
   </div>
+
+  <!-- Painel Expandido opcional: Perfil de Tráfego (BT / MT / AT) -->
+  <aside id="tier-panel-drawer" class="tier-panel-drawer" aria-label="Perfil de Tráfego da Estação" aria-hidden="true">
+    <div class="tier-drawer-header">
+      <span class="tier-drawer-title">PERFIL DE TRÁFEGO</span>
+      <button id="tier-drawer-collapse-btn" class="tier-drawer-collapse" type="button"
+        title="Voltar para o modo simplificado" disabled>
+        <span>Simplificar</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="tier-drawer-list" role="radiogroup" aria-label="Selecionar torre por perfil de tráfego">
+      <button type="button" class="tier-drawer-card is-active" data-tier="BT" role="radio" aria-checked="true" disabled>
+        <div class="tier-drawer-card-top">
+          <div class="tier-drawer-card-id">
+            <span class="tier-drawer-badge">BT</span>
+            <span class="tier-drawer-name">Baixo Tráfego</span>
+          </div>
+          <span class="tier-drawer-status">SELECIONADO / ATIVO</span>
+        </div>
+        <p class="tier-drawer-desc">Rodovia rural, gabinete outdoor compacto e unidade prisional SISPEN.</p>
+      </button>
+
+      <button type="button" class="tier-drawer-card" data-tier="MT" role="radio" aria-checked="false" disabled>
+        <div class="tier-drawer-card-top">
+          <div class="tier-drawer-card-id">
+            <span class="tier-drawer-badge">MT</span>
+            <span class="tier-drawer-name">Médio Tráfego</span>
+          </div>
+          <span class="tier-drawer-status">Disponível</span>
+        </div>
+        <p class="tier-drawer-desc">Bairro metropolitano, gabinete 41U climatizado e quartel CBMT.</p>
+      </button>
+
+      <button type="button" class="tier-drawer-card" data-tier="AT" role="radio" aria-checked="false" disabled>
+        <div class="tier-drawer-card-top">
+          <div class="tier-drawer-card-id">
+            <span class="tier-drawer-badge">AT</span>
+            <span class="tier-drawer-name">Alto Tráfego</span>
+          </div>
+          <span class="tier-drawer-status">Disponível</span>
+        </div>
+        <p class="tier-drawer-desc">Centro urbano denso, duplo enlace e sede PMMT (2 pav.).</p>
+      </button>
+    </div>
+  </aside>
 
   <!-- Tela de Menu Inicial editorial/técnica sobre a cena 3D viva -->
   <section id="start-menu" class="start-menu" aria-label="Boas-vindas à Estação Rádio Base SBS">

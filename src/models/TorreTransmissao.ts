@@ -12,13 +12,13 @@ export const TOWER_BASE_Y = 0.9;
 export const TOWER_TOTAL_H = 54.0; // Ápice da treliça em y = 54.9m (~+40% mais alta)
 export const TOWER_APEX_Y = TOWER_BASE_Y + TOWER_TOTAL_H; // 54.9m
 export const TOWER_TIERS = 12;
-export const TOWER_BASE_HALF = 3.25; // Base larga de 6.50m
-export const TOWER_TOP_HALF = 1.42;  // Topo largo de 2.84m (escada + gaiola 100% internas!)
-export const TOWER_TRAY_X = -0.58;
-export const TOWER_LADDER_X = 0.16;
+export const TOWER_BASE_HALF = 2.35; // Base esbelta de 4.70m fiel às fotos reais
+export const TOWER_TOP_HALF = 0.92;  // Topo esbelto de 1.84m (escada + gaiola 100% internas!)
+export const TOWER_TRAY_X = -0.44;
+export const TOWER_LADDER_X = 0.1;
 
 export const TOWER_LINK_MOUNT_Y = 40.2; // Acima do guarda-corpo da plataforma de nível 7 (y = 36.9 + 1.04)
-export const TOWER_OMNI_MOUNT_Y = 52.85; // Topo lateral da torre (abaixo do captor Franklin em y = ~62.0m)
+export const TOWER_OMNI_MOUNT_Y = 43.65; // Módulo branco (seção 9: 41.4m–45.9m), acima do Enlace (40.2m)
 
 /**
  * Meia-largura exata da seção quadrada da torre em qualquer altura `y`.
@@ -49,13 +49,13 @@ export function buildTorreTransmissao(
   // ---------------------------------------------------------------------------
   // 1. Bloco de fundação em concreto + 4 sapatas estruturais + chumbadores
   // ---------------------------------------------------------------------------
-  const mainSlab = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.56, 8.1), pbr.concrete);
+  const mainSlab = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.56, 6.4), pbr.concrete);
   mainSlab.position.y = 0.28;
   mainSlab.castShadow = true;
   mainSlab.receiveShadow = true;
   group.add(mainSlab);
 
-  const slabRim = new THREE.Mesh(new THREE.BoxGeometry(8.26, 0.08, 8.26), pbr.concreteDark);
+  const slabRim = new THREE.Mesh(new THREE.BoxGeometry(6.56, 0.08, 6.56), pbr.concreteDark);
   slabRim.position.y = 0.08;
   slabRim.receiveShadow = true;
   group.add(slabRim);
@@ -107,13 +107,13 @@ export function buildTorreTransmissao(
   group.add(bolts);
 
   // Vão retangular de passagem (alçapão) alinhado à escada + gaiola em TODAS as plataformas
-  const ladderX = TOWER_LADDER_X; // +0.16
-  const cageRadius = 0.34;
-  const cageCenterX = ladderX + 0.24; // +0.40 -> gaiola ocupa x = [0.06 .. 0.74], z = [-0.34 .. 0.34]
-  const hatchXMin = ladderX - 0.1;    // +0.06
-  const hatchXMax = cageCenterX + cageRadius + 0.08; // +0.82
-  const hatchZMin = -(cageRadius + 0.08); // -0.42
-  const hatchZMax = cageRadius + 0.08;    // +0.42
+  const ladderX = TOWER_LADDER_X; // +0.10
+  const cageRadius = 0.28;
+  const cageCenterX = ladderX + 0.22; // +0.32 -> gaiola ocupa x = [0.04 .. 0.60], z = [-0.28 .. 0.28]
+  const hatchXMin = ladderX - 0.08;   // +0.02
+  const hatchXMax = cageCenterX + cageRadius + 0.06; // +0.66
+  const hatchZMin = -(cageRadius + 0.06); // -0.34
+  const hatchZMax = cageRadius + 0.06;    // +0.34
 
   const addPlatformWithLadderHatch = (py: number, platSize: number) => {
     const rh = platSize * 0.5;
@@ -462,13 +462,26 @@ export function buildTorreTransmissao(
   beaconBase.position.set(0.52, beaconY + 0.03, 0);
   group.add(beaconBase);
 
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), pbr.beaconRed.clone());
-  beacon.position.set(0.52, beaconY + 0.2, 0);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), pbr.beaconRed.clone());
+  beacon.position.set(0.52, beaconY + 0.22, 0);
   group.add(beacon);
 
-  // Hitbox estrutural limpa cobrindo a torre ampliada
+  // Halo suave ao redor da luz balizadora para dar presença imediata à torre à distância
+  const beaconHaloMat = new THREE.MeshBasicMaterial({
+    color: 0xff3b2f,
+    transparent: true,
+    opacity: 0.32,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beaconHalo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 12), beaconHaloMat);
+  beaconHalo.position.copy(beacon.position);
+  beaconHalo.userData.ignoreRaycast = true;
+  group.add(beaconHalo);
+
+  // Hitbox estrutural limpa cobrindo a torre esbelta
   const towerHitProxy = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.75, 3.35, 50.0, 4),
+    new THREE.CylinderGeometry(1.15, 2.45, 50.0, 4),
     pbr.hitProxyMaterial
   );
   towerHitProxy.rotation.y = Math.PI / 4;

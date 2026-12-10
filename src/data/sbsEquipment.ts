@@ -214,8 +214,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [9.0, 56.0, 9.8],
-      target: [2.2, 55.0, 0.0],
+      position: [11.8, 46.8, 12.6],
+      target: [1.8, 45.4, 0.0],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
@@ -277,8 +277,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: true,
     camera: {
-      position: [-6.25, 8.78, 0.55],
-      target: [-3.55, 8.62, 0.0],
+      position: [-5.55, 8.78, 0.55],
+      target: [-2.85, 8.62, 0.0],
       desktopScreenShift: 0.17,
       mobileScreenShift: 0.14,
     },
@@ -335,8 +335,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: false,
     camera: {
-      position: [5.6, 33.95, 1.65],
-      target: [2.56, 33.82, 0.28],
+      position: [4.95, 33.95, 1.65],
+      target: [1.92, 33.82, 0.28],
       desktopScreenShift: 0.17,
       mobileScreenShift: 0.14,
     },
@@ -393,8 +393,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     opensShelter: true,
     camera: {
-      position: [-8.1, 9.1, 1.35],
-      target: [-3.55, 8.6, -0.05],
+      position: [-7.4, 9.1, 1.35],
+      target: [-2.85, 8.6, -0.05],
       desktopScreenShift: 0.16,
       mobileScreenShift: 0.15,
     },
