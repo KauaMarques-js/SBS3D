@@ -215,27 +215,7 @@ body {
   background: var(--tier-at);
 }
 
-/* Badge discreto (somente leitura) da Força de Segurança fixa do tier (SISPEN / CBMT / CR) */
-.top-force-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-  background: rgba(16, 18, 21, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  box-shadow: var(--shadow-float);
-  white-space: nowrap;
-  user-select: none;
-}
+
 
 /* =========================================================================
    Tela de Menu Inicial — Centralizada com enquadramento limpo sobre a cena 3D

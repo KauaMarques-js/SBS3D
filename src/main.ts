@@ -245,7 +245,25 @@ function bootstrap(): void {
   };
 
   // 1. Motor 3D, iluminação física, domo de céu, PMREM e pausa automática de GPU em background
-  const sceneManager = new SceneManager(container, onFirstFrame);
+  let sceneManager: SceneManager;
+  try {
+    sceneManager = new SceneManager(container, onFirstFrame);
+  } catch (err) {
+    console.error('[SBS3D] Falha ao iniciar WebGL:', err);
+    const target = bootCurtain ?? container;
+    target.innerHTML = `
+      <div style="max-width:460px;margin:auto;padding:24px;border-radius:14px;background:rgba(15,23,42,0.92);color:#f8fafc;font-family:system-ui,sans-serif;text-align:left;border:1px solid rgba(148,163,184,0.28);box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+        <h2 style="margin:0 0 8px;font-size:18px;">WebGL indisponível no navegador</h2>
+        <p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#cbd5e1;">
+          O navegador não conseguiu criar um contexto 3D WebGL (aceleração gráfica desativada ou processo de GPU suspenso).
+        </p>
+        <p style="margin:0;font-size:13px;line-height:1.5;color:#94a3b8;">
+          No Brave/Chrome, abra <strong>brave://settings/system</strong>, ative <strong>Usar aceleração gráfica quando disponível</strong> e reinicie o navegador (ou reinicie após suspender o sistema).
+        </p>
+      </div>
+    `;
+    return;
+  }
   const pbr = createPBRLibrary(sceneManager.renderer.capabilities.getMaxAnisotropy());
   const sharedPbr = collectSharedPbr(pbr);
 
@@ -948,6 +966,12 @@ function bootstrap(): void {
   };
 
   window.addEventListener('beforeunload', cleanupAll);
+  if (import.meta.hot) {
+    import.meta.hot.dispose(() => {
+      window.removeEventListener('beforeunload', cleanupAll);
+      cleanupAll();
+    });
+  }
 
   window.SBSViewer = {
     setSceneConfig: applySceneConfig,

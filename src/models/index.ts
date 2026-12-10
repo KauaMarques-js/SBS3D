@@ -104,6 +104,13 @@ export function buildSBSStation(
   equipmentGroups.set('03', groundVariant.erbGroup);
   root.add(groundVariant.erbGroup);
 
+  // 07 — Caixa de Intempérie com Baterias (MT / AT)
+  if (groundVariant.batteryBoxGroup) {
+    tagEquipmentMeshes(groundVariant.batteryBoxGroup, '07');
+    equipmentGroups.set('07', groundVariant.batteryBoxGroup);
+    root.add(groundVariant.batteryBoxGroup);
+  }
+
   if (groundVariant.extraGroup) {
     root.add(groundVariant.extraGroup);
   }

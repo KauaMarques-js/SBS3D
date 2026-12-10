@@ -115,6 +115,27 @@ function createSkyDomeMesh(
   return mesh;
 }
 
+function createWebGLRenderer(): THREE.WebGLRenderer {
+  const attempts: THREE.WebGLRendererParameters[] = [
+    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false },
+    { antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false },
+  ];
+
+  let lastError: unknown;
+  for (const params of attempts) {
+    try {
+      return new THREE.WebGLRenderer(params);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Não foi possível inicializar o contexto WebGL neste navegador.');
+}
+
 export class SceneManager {
   public readonly scene: THREE.Scene;
   public readonly camera: THREE.PerspectiveCamera;
@@ -151,10 +172,7 @@ export class SceneManager {
     // Far plane amplo (1800) + domo (1350) centrado na câmera: permite enxergar todo o triângulo BT/MT/AT
     this.camera = new THREE.PerspectiveCamera(45, w / h, 0.18, 1800);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    this.renderer = createWebGLRenderer();
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -164,6 +182,19 @@ export class SceneManager {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     container.appendChild(this.renderer.domElement);
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.paused = true;
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+      this.clock.stop();
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.paused = false;
+      this.syncLoopState();
+    });
 
     // Sol de final de tarde para sombras visíveis e definidas
     this.sunDirection = new THREE.Vector3();

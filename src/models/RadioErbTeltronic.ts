@@ -1,28 +1,118 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable, createStrut } from '../materials/pbrLibrary';
 import { SiteTier } from '../presets/siteConfig';
-import { SHELTER_ORIGIN } from './GabineteAbrigo';
+import { MT_CABINET_ORIGIN } from './variants/mt/Gabinete41UMT';
 
 export const BT_ERB_ORIGIN = new THREE.Vector3(2.52, 33.05, 0.28);
 
 /**
- * [03] RÁDIO / ERB BT (TELTRONIC)
- * - Variante BT: montado em suporte H-frame sobre a plataforma metálica elevada no exterior frontal
- *   da torre (06), ao lado do Gabinete Outdoor (04), diretamente visível e clicável.
- * - Variante MT/AT: instalado no interior do Container/Abrigo Técnico sob a janela de passagem.
+ * [03] RÁDIO / ERB BT (TELTRONIC) ou BSR TETRA (MT / AT)
+ * - Variante BT: módulo outdoor MBS montado de lado no alto da torre (06), abaixo do Enlace (05).
+ * - Variante MT/AT: unidade BSR — Base Station Repeater TETRA (cód. D138P01) em bastidor 19"
+ *   instalada no interior do Gabinete de Intempérie 41U (04).
  */
+function buildBsrTetraMT(pbr: PBRLibrary): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'Equipment_03_RadioErbTeltronic';
+  // Encaixado no vão 3U livre do Rack 19" dentro do Gabinete 41U (y = 1.48 acima da base)
+  group.position.set(MT_CABINET_ORIGIN.x, MT_CABINET_ORIGIN.y + 1.48, MT_CABINET_ORIGIN.z + 0.01);
+
+  const bsrW = 0.72;
+  const bsrH = 0.36;
+  const bsrD = 0.48;
+
+  // Prateleira de apoio 19" + chassi principal BSR
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.024, 0.54), pbr.darkSteel);
+  shelf.position.set(0, -bsrH * 0.5 - 0.012, -0.02);
+  group.add(shelf);
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(bsrW, bsrH, bsrD), pbr.cabinetGray);
+  chassis.castShadow = true;
+  chassis.receiveShadow = true;
+  group.add(chassis);
+
+  // Painel frontal com identidade Teltronic
+  const frontBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(bsrW - 0.04, bsrH - 0.04, 0.024),
+    pbr.teltronicFront
+  );
+  frontBezel.position.set(0, 0, bsrD * 0.5 + 0.01);
+  group.add(frontBezel);
+
+  const ledGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: 0x22c55e,
+    emissiveIntensity: 1.3,
+  });
+  const ledAmberMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.25,
+  });
+
+  // 5 módulos extraíveis da BSR TETRA: RPS, RPA, RTX, RRX, RCPU
+  for (let m = 0; m < 5; m++) {
+    const mx = -0.24 + m * 0.12;
+    const modFace = new THREE.Mesh(new THREE.BoxGeometry(0.105, bsrH - 0.14, 0.018), pbr.galvanized);
+    modFace.position.set(mx, -0.025, bsrD * 0.5 + 0.02);
+    group.add(modFace);
+
+    const modLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.008, 6, 6),
+      m === 1 ? ledAmberMat : ledGreenMat
+    );
+    modLed.position.set(mx + 0.03, 0.04, bsrD * 0.5 + 0.032);
+    group.add(modLed);
+  }
+
+  // Conectores N / 7-16 frontais e 2 jumpers curtos subindo ao Combinador RF (02)
+  [-0.14, 0.14].forEach((jx) => {
+    const conn = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.016, 0.04, 8),
+      pbr.chromeFastener
+    );
+    conn.rotation.x = Math.PI / 2;
+    conn.position.set(jx, -0.1, bsrD * 0.5 + 0.03);
+    group.add(conn);
+
+    group.add(
+      createCable(
+        [
+          new THREE.Vector3(jx, -0.1, bsrD * 0.5 + 0.05),
+          new THREE.Vector3(jx * 1.15, 0.05, bsrD * 0.5 + 0.11),
+          new THREE.Vector3(jx, 0.34, bsrD * 0.5 + 0.06),
+        ],
+        0.013,
+        pbr.blackCable,
+        12,
+        6
+      )
+    );
+  });
+
+  const hitProxy = new THREE.Mesh(
+    new THREE.BoxGeometry(bsrW + 0.12, bsrH + 0.12, bsrD + 0.18),
+    pbr.hitProxyMaterial
+  );
+  hitProxy.position.set(0, 0, 0.04);
+  hitProxy.userData.isHitProxy = true;
+  group.add(hitProxy);
+
+  return group;
+}
+
 export function buildRadioErbTeltronic(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.Group {
+  if (tier !== 'BT') {
+    return buildBsrTetraMT(pbr);
+  }
+
   const group = new THREE.Group();
   group.name = 'Equipment_03_RadioErbTeltronic';
 
-  const isBT = tier === 'BT';
-  if (isBT) {
-    group.position.copy(BT_ERB_ORIGIN);
-    group.rotation.y = Math.PI / 2;
-    group.userData.snapshotResetRotY = 0;
-  } else {
-    group.position.set(SHELTER_ORIGIN.x + 1.28, SHELTER_ORIGIN.y + 0.1, SHELTER_ORIGIN.z - 0.3);
-  }
+  const isBT = true;
+  group.position.copy(BT_ERB_ORIGIN);
+  group.rotation.y = Math.PI / 2;
+  group.userData.snapshotResetRotY = 0;
 
   const bodyW = isBT ? 0.84 : 1.14;
   const bodyH = isBT ? 1.16 : 1.54;

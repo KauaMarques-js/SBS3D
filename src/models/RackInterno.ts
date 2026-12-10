@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PBRLibrary, createCable } from '../materials/pbrLibrary';
 import { SiteTier } from '../presets/siteConfig';
-import { SHELTER_ORIGIN } from './GabineteAbrigo';
+import { MT_CABINET_ORIGIN } from './variants/mt/Gabinete41UMT';
 import { BT_CABINET_ORIGIN, BT_CABINET_ROT_Y } from './variants/bt/GabineteOutdoorBT';
 import { createBTRackTextures } from './variants/bt/btTextures';
 
@@ -548,100 +548,130 @@ export function buildRackInterno(pbr: PBRLibrary, tier: SiteTier = 'BT'): RackBu
 
   const group = new THREE.Group();
   group.name = 'Equipment_02_RackInterno';
-  group.position.set(SHELTER_ORIGIN.x - 1.12, SHELTER_ORIGIN.y + 0.1, SHELTER_ORIGIN.z - 0.34);
+  group.position.set(MT_CABINET_ORIGIN.x, MT_CABINET_ORIGIN.y + 0.1, MT_CABINET_ORIGIN.z - 0.04);
 
   const leds: Array<{ mesh: THREE.Mesh; speed: number; phase: number }> = [];
 
-  const rackW = 1.44;
-  const rackH = 2.26;
-  const rackD = 0.86;
+  const rackW = 0.84;
+  const rackH = 2.08;
+  const rackD = 0.68;
 
-  // Estrutura Metálica 19" preservada para variantes MT/AT
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.1, rackD), pbr.darkSteel);
-  plinth.position.y = 0.05;
+  // Estrutura Metálica 19" 41U dentro do Gabinete de Intempérie MT/AT
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.06, rackD), pbr.darkSteel);
+  plinth.position.y = 0.03;
   plinth.castShadow = true;
   plinth.receiveShadow = true;
   group.add(plinth);
 
-  const topFrame = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.08, rackD), pbr.darkSteel);
-  topFrame.position.y = rackH - 0.04;
+  const topFrame = new THREE.Mesh(new THREE.BoxGeometry(rackW, 0.06, rackD), pbr.darkSteel);
+  topFrame.position.y = rackH - 0.03;
   topFrame.castShadow = true;
   group.add(topFrame);
 
-  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(rackW - 0.06, rackH - 0.14, 0.04), pbr.darkSteel);
-  backPanel.position.set(0, rackH * 0.5, -rackD * 0.5 + 0.02);
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(rackW - 0.05, rackH - 0.12, 0.03), pbr.darkSteel);
+  backPanel.position.set(0, rackH * 0.5, -rackD * 0.5 + 0.015);
   group.add(backPanel);
 
   [-1, 1].forEach((side) => {
-    const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.04, rackH - 0.14, rackD - 0.08), pbr.darkSteel);
-    sidePanel.position.set(side * (rackW * 0.5 - 0.02), rackH * 0.5, 0);
-    group.add(sidePanel);
-
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.075, rackH - 0.18, 0.04), pbr.perforatedRail);
-    rail.position.set(side * (rackW * 0.5 - 0.08), rackH * 0.5, rackD * 0.5 - 0.04);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, rackH - 0.12, 0.035), pbr.perforatedRail);
+    rail.position.set(side * (rackW * 0.5 - 0.05), rackH * 0.5, rackD * 0.5 - 0.03);
     group.add(rail);
   });
 
-  const groundBar = new THREE.Mesh(new THREE.BoxGeometry(0.022, rackH - 0.35, 0.04), pbr.copperBusbar);
-  groundBar.position.set(rackW * 0.5 - 0.06, rackH * 0.5, 0.1);
+  const groundBar = new THREE.Mesh(new THREE.BoxGeometry(0.018, rackH - 0.24, 0.03), pbr.copperBusbar);
+  groundBar.position.set(rackW * 0.5 - 0.04, rackH * 0.5, 0.08);
   group.add(groundBar);
 
-  const qdcY = 1.82;
-  const qdcBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.54, 0.54), pbr.cabinetGray);
-  qdcBox.position.set(0, qdcY, 0.1);
-  qdcBox.castShadow = true;
-  group.add(qdcBox);
+  // 1. Topo: Combinador de Cavidades / Multiacoplador RF (1.9 / 1.10)
+  const rfShelf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.025, 0.54), pbr.darkSteel);
+  rfShelf.position.set(0, 1.68, 0.02);
+  group.add(rfShelf);
 
-  const dinCavity = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.3, 0.05), pbr.darkSteel);
-  dinCavity.position.set(0, qdcY + 0.02, 0.36);
-  group.add(dinCavity);
+  const combinerUnit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.24, 0.46), pbr.darkSteel);
+  combinerUnit.position.set(0, 1.82, 0.05);
+  combinerUnit.castShadow = true;
+  group.add(combinerUnit);
 
-  const dinRail = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.025), pbr.galvanized);
-  dinRail.position.set(0, qdcY + 0.02, 0.38);
-  group.add(dinRail);
-
-  for (let i = 0; i < 8; i++) {
-    const bx = -0.42 + i * 0.12;
-    const isMain = i < 2;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.21, 0.08), pbr.breakerBody);
-    body.position.set(bx, qdcY + 0.02, 0.4);
-    group.add(body);
-
-    const toggle = new THREE.Mesh(
-      new THREE.BoxGeometry(0.055, 0.045, 0.05),
-      isMain ? pbr.breakerBlack : pbr.breakerBlue
+  for (let c = 0; c < 4; c++) {
+    const cavity = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.18, 10),
+      pbr.galvanized
     );
-    toggle.position.set(bx, qdcY + 0.04, 0.45);
-    toggle.rotation.x = -0.25;
-    group.add(toggle);
+    cavity.rotation.x = Math.PI / 2;
+    cavity.position.set(-0.21 + c * 0.14, 1.82, 0.29);
+    group.add(cavity);
   }
 
-  const linkY = 1.24;
-  const shelfMid = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.03, 0.72), pbr.darkSteel);
-  shelfMid.position.set(0, linkY - 0.18, 0.04);
-  group.add(shelfMid);
+  // 2. Meio-inferior (y = 0.78..1.14): Rack MNI + Switch MNI + MSYNC + SNI Ethernet (1.4 - 1.7)
+  const mniShelf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.025, 0.54), pbr.darkSteel);
+  mniShelf.position.set(0, 0.74, 0.02);
+  group.add(mniShelf);
 
-  const linkUnit = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.24, 0.62), pbr.galvanized);
-  linkUnit.position.set(0, linkY - 0.04, 0.07);
-  group.add(linkUnit);
+  const mniChassis = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.3, 0.48), pbr.galvanized);
+  mniChassis.position.set(0, 0.91, 0.04);
+  mniChassis.castShadow = true;
+  group.add(mniChassis);
 
-  const batShelf = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.045, 0.76), pbr.darkSteel);
-  batShelf.position.set(0, 0.14, 0.02);
-  group.add(batShelf);
-
-  const batXs = [-0.43, -0.145, 0.145, 0.43];
-  batXs.forEach((bx) => {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.54, 0.64), pbr.batteryBody);
-    body.position.set(bx, 0.43, 0.04);
-    group.add(body);
-
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.258, 0.065, 0.65), pbr.batteryTop);
-    lid.position.set(bx, 0.72, 0.04);
-    group.add(lid);
+  const ledGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: 0x22c55e,
+    emissiveIntensity: 1.3,
+  });
+  const ledAmberMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.25,
   });
 
-  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(1.56, 2.34, 1.05), pbr.hitProxyMaterial);
-  hitProxy.position.set(0, 1.17, 0.04);
+  // Cartões Eurocard verticais no Rack MNI (MSYNC, Switch MNI, SNI Ethernet)
+  for (let slot = 0; slot < 6; slot++) {
+    const sx = -0.25 + slot * 0.1;
+    const cardFace = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.24, 0.02), pbr.darkSteel);
+    cardFace.position.set(sx, 0.91, 0.285);
+    group.add(cardFace);
+
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.009, 6, 6),
+      slot % 2 === 0 ? ledGreenMat : ledAmberMat
+    );
+    led.position.set(sx, 0.98, 0.298);
+    group.add(led);
+    leds.push({ mesh: led, speed: 2.0 + slot * 0.45, phase: slot * 0.9 });
+  }
+
+  // 3. Base (y = 0.20..0.64): Sistema de Alimentação PSI AC 3000 EM / PSIM 2000 (1.2) + Disjuntores
+  const psiShelf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.028, 0.56), pbr.darkSteel);
+  psiShelf.position.set(0, 0.16, 0.02);
+  group.add(psiShelf);
+
+  const psiRack = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.4, 0.48), pbr.cabinetGray);
+  psiRack.position.set(0, 0.38, 0.04);
+  psiRack.castShadow = true;
+  group.add(psiRack);
+
+  // 4 módulos retificadores PSIM 2000 + módulo de controle
+  for (let m = 0; m < 4; m++) {
+    const mx = -0.24 + m * 0.13;
+    const psim = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.22, 0.03), pbr.darkSteel);
+    psim.position.set(mx, 0.42, 0.285);
+    group.add(psim);
+
+    const psimLed = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), ledGreenMat);
+    psimLed.position.set(mx + 0.03, 0.49, 0.302);
+    group.add(psimLed);
+    leds.push({ mesh: psimLed, speed: 1.4, phase: m * 0.6 });
+  }
+
+  // Disjuntores de proteção AC/Bateria abaixo dos retificadores
+  for (let b = 0; b < 5; b++) {
+    const bx = -0.22 + b * 0.11;
+    const breaker = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.04), pbr.breakerBody);
+    breaker.position.set(bx, 0.24, 0.29);
+    group.add(breaker);
+  }
+
+  const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.12, 0.78), pbr.hitProxyMaterial);
+  hitProxy.position.set(0, 1.04, 0.02);
   hitProxy.userData.isHitProxy = true;
   group.add(hitProxy);
 

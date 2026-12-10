@@ -7,7 +7,7 @@ import {
   getCurrentSiteTier,
 } from '../presets/siteConfig';
 
-export type EquipmentId = '01' | '02' | '03' | '04' | '05' | '06';
+export type EquipmentId = '01' | '02' | '03' | '04' | '05' | '06' | '07';
 
 export interface EquipmentSubItem {
   title: string;
@@ -515,6 +515,64 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       mobileScreenShift: 0.14,
     },
   },
+  {
+    id: '07',
+    index: 6,
+    shortName: 'Caixa de Baterias',
+    name: 'CAIXA DE BATERIAS (6× 12V)',
+    subtitle: 'CAIXA DE INTEMPÉRIE COM BATERIAS (CÓD. 276879) — MT / AT',
+    description:
+      'Caixa outdoor instalada ao lado do Gabinete 41U na betonilha de concreto, abrigando 6 baterias estacionárias 12V 180Ah para autonomia do site ERB-MT/AT.',
+    detailedOverview:
+      'Conforme o Memorial RISP Mato Grosso (item 1.14), a Caixa de Intempérie com Baterias é instalada sobre a betonilha ao lado do Gabinete 41U (04). Possui porta frontal com fecho para cadeado, saída de cabo inferior interligada ao barramento de 24 VDC do sistema PSI AC 3000 EM e aloja 6 baterias de 12 VDC / 180 Ah.',
+    highlights: [
+      '6 baterias estacionárias de 12 VDC / 180 Ah organizadas em duas fileiras com bornes acessíveis.',
+      'Caixa outdoor metálica (1.000 × 603,5 × 700 mm) sobre betonilha ao lado do Gabinete 41U.',
+      'Porta frontal articulada com fecho preparado para cadeado e vedação contra intempéries.',
+      'Eletroduto inferior blindado levando alimentação de autonomia ao Rack 19" (02).',
+    ],
+    technicalSpecs: [
+      { label: 'Código Teltronic', value: '276879 (Caixa) / YNRD12NDT180' },
+      { label: 'Banco de Baterias', value: '6× 12 VDC — 180 Ah (60 kg/unid.)' },
+      { label: 'Dimensões da Caixa', value: '1.000 × 603,5 × 700 mm' },
+      { label: 'Instalação', value: 'Betonilha ao lado do Gabinete 41U (04)' },
+      { label: 'Interligação', value: 'Saída inferior DC 24 V para o PSI AC 3000 EM' },
+      { label: 'Operação', value: '−40 °C a +50 °C com fecho para cadeado' },
+    ],
+    integration:
+      'Instalada na mesma betonilha ao lado do Gabinete de Intempérie 41U (04), fornece autonomia contínua em 24 VDC ao sistema de alimentação PSI AC 3000 EM do Rack 19" (02) durante falhas da rede AC.',
+    connectedTo: ['04', '02'],
+    snapshotAngles: [
+      {
+        key: 'front',
+        label: 'Vista Frontal',
+        caption: 'Caixa de intempérie com porta entreaberta exibindo o banco de 6 baterias 12V 180Ah.',
+        direction: [0.0, 0.14, 1.0],
+        distanceFactor: 2.3,
+      },
+      {
+        key: 'side',
+        label: 'Vista Lateral',
+        caption: 'Perfil lateral mostrando altura reduzida (~700 mm), tampa inclinada e saída inferior.',
+        direction: [1.0, 0.18, 0.18],
+        distanceFactor: 2.35,
+      },
+      {
+        key: 'detail',
+        label: 'Perspectiva 3/4',
+        caption: 'Detalhe interno das duas fileiras de baterias estacionárias com bornes positivo/negativo.',
+        direction: [0.64, 0.36, 0.78],
+        distanceFactor: 2.25,
+      },
+    ],
+    opensShelter: true,
+    camera: {
+      position: [-7.25, 1.45, 3.1],
+      target: [-7.25, 0.78, 0.0],
+      desktopScreenShift: 0.17,
+      mobileScreenShift: 0.14,
+    },
+  },
 ] as const;
 
 export function getEquipmentById(
@@ -533,15 +591,19 @@ export function getEquipmentById(
     };
   }
 
-  // Adapta poses de câmera, subtítulos e abertura do container para variantes urbanas MT e AT
+  // Adapta poses de câmera, subtítulos e abertura do Gabinete 41U para variantes urbanas MT e AT
   if (id === '02') {
     return {
       ...found,
-      subtitle: 'EQUIPAMENTOS DE SUPORTE — INTERIOR DO ABRIGO CLIMATIZADO',
+      shortName: 'Rack 19" 41U',
+      name: 'RACK 19" — PSI / MNI / RF',
+      subtitle: 'PSI AC 3000 EM + RACK MNI / SWITCH / MSYNC + COMBINADOR RF',
+      description:
+        'Bastidor 19" interno do Gabinete 41U reunindo as peças principais do Memorial RISP: sistema de alimentação PSI AC 3000 EM (24VDC), Rack MNI com Switch/MSYNC/SNI e Combinador de cavidades RF.',
       camera: offsetCameraPose(
         {
-          position: [-7.7, 1.98, 3.05],
-          target: [-8.37, 1.72, -0.34],
+          position: [-5.65, 1.48, 3.15],
+          target: [-5.65, 1.32, 0.0],
           desktopScreenShift: 0.17,
           mobileScreenShift: 0.14,
         },
@@ -553,14 +615,16 @@ export function getEquipmentById(
   if (id === '03') {
     return {
       ...found,
-      shortName: tier === 'AT' ? 'Rádio / ERB AT' : 'Rádio / ERB MT',
-      name: tier === 'AT' ? 'RÁDIO / ERB AT' : 'RÁDIO / ERB MT',
-      subtitle: 'ESTAÇÃO RÁDIO BASE TELTRONIC — INTERIOR DO ABRIGO',
+      shortName: tier === 'AT' ? 'BSR TETRA AT' : 'BSR TETRA MT',
+      name: tier === 'AT' ? 'BSR TETRA — AT' : 'BSR TETRA — MT',
+      subtitle: 'BASE STATION REPEATER TETRA (D138P01) — INTERIOR DO GABINETE 41U',
+      description:
+        'Unidade de rádio TETRA obrigatória da NEBULA (3U em rack 19"), com módulos RPS, RPA, RTX, RRX e RCPU instalada dentro do Gabinete de Intempérie 41U.',
       opensShelter: true,
       camera: offsetCameraPose(
         {
-          position: [-5.35, 1.9, 3.05],
-          target: [-5.97, 1.62, -0.3],
+          position: [-5.65, 1.8, 2.7],
+          target: [-5.65, 1.76, 0.01],
           desktopScreenShift: 0.17,
           mobileScreenShift: 0.14,
         },
@@ -573,16 +637,18 @@ export function getEquipmentById(
     const isAT = tier === 'AT';
     return {
       ...found,
-      shortName: isAT ? 'Container Climatizado' : 'Abrigo Técnico MT',
-      name: isAT ? 'CONTAINER CLIMATIZADO AT' : 'ABRIGO TÉCNICO MT',
-      subtitle: isAT ? 'SHELTER REDUNDANTE — ALTO TRÁFEGO' : 'ABRIGO TÉCNICO — MÉDIO TRÁFEGO',
-      description: isAT
-        ? 'Container metálico corrugado climatizado com 2 unidades externas de ar-condicionado redundantes. Com a parede frontal recolhida, clique no Rack (02) ou no Rádio Teltronic (03) no interior.'
-        : 'Abrigo técnico metálico intermediário com climatização dedicada e esteiramento reforçado. Com o corte frontal aberto, clique no Rack (02) ou no Rádio Teltronic (03) lá dentro.',
+      shortName: isAT ? 'Gabinete 41U + Baterias' : 'Gabinete 41U + Baterias',
+      name: isAT ? 'GABINETE 41U + CAIXA DE BATERIAS (AT)' : 'GABINETE 41U + CAIXA DE BATERIAS (MT)',
+      subtitle: isAT
+        ? 'GABINETE DE INTEMPÉRIE 41U (D480001) + CAIXA 6× BATERIAS (AT)'
+        : 'GABINETE DE INTEMPÉRIE 41U (D480001) + CAIXA 6× BATERIAS (MT)',
+      description:
+        'Conjunto SBS conforme Memorial RISP: Gabinete de Intempérie 41U 19" com ar-condicionado STULZ na porta frontal e Caixa de Intempérie com 6 baterias 12V 180Ah ao lado na betonilha. Com as portas abertas, clique no Rack 19" (02), na BSR TETRA (03) ou na Caixa de Baterias (07).',
+      connectedTo: ['02', '03', '07', '06'],
       camera: offsetCameraPose(
         {
-          position: [-6.1, 2.55, 7.9],
-          target: [-7.25, 1.85, 0.0],
+          position: [-4.6, 2.05, 5.7],
+          target: [-6.35, 1.2, 0.0],
           desktopScreenShift: 0.16,
           mobileScreenShift: 0.15,
         },
@@ -621,10 +687,22 @@ export function getEquipmentById(
     };
   }
 
+  if (id === '01' && tier === 'MT') {
+    return {
+      ...found,
+      shortName: '3 Antenas Omni',
+      name: 'ANTENAS OMNI (1 TX + 2 RX)',
+      subtitle: 'SISTEMA RADIANTE 380–430 MHz — MÉDIO TRÁFEGO (SBS)',
+      camera: offsetCameraPose(found.camera, tier),
+    };
+  }
+
   if (id === '01' && tier === 'AT') {
     return {
       ...found,
-      subtitle: 'OMNI 360° + ANTENA SETORIAL — ALTO TRÁFEGO',
+      shortName: '4 Antenas Omni',
+      name: '4 ANTENAS OMNI — ALTO TRÁFEGO',
+      subtitle: 'EXPANSÃO MT COM 4 ANTENAS OMNIDIRECIONAIS 360°',
       camera: offsetCameraPose(found.camera, tier),
     };
   }
