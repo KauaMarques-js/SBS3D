@@ -442,29 +442,30 @@ export function buildUrbanSuburbMT(
   const houses: HouseEntry[] = [];
   const blockDefs: Array<{ x0: number; x1: number; z0: number; z1: number; density: number }> = [
     // Quadra oeste da SBS
-    { x0: -60, x1: -28, z0: -12, z1: 3, density: 1 },
-    { x0: -60, x1: -38, z0: 5, z1: 12, density: 1 },
+    { x0: -60, x1: -27, z0: -12, z1: 12, density: 1 },
     // Quadra leste do CR
-    { x0: 46, x1: 79, z0: -12, z1: 12, density: 1 },
+    { x0: 45, x1: 80, z0: -12, z1: 12, density: 1 },
     // Quadras ao sul (em frente à avenida)
-    { x0: -58, x1: -28, z0: 28, z1: 54, density: 1 },
-    { x0: -12, x1: 31, z0: 29, z1: 54, density: 0.72 },
-    { x0: 46, x1: 79, z0: 28, z1: 54, density: 1 },
+    { x0: -60, x1: -27, z0: 27, z1: 56, density: 1 },
+    { x0: -13, x1: 32, z0: 28, z1: 56, density: 0.94 },
+    { x0: 45, x1: 80, z0: 27, z1: 56, density: 1 },
     // Quadras ao fundo (-Z) criando profundidade de bairro
-    { x0: -58, x1: -28, z0: -52, z1: -27, density: 0.9 },
-    { x0: -12, x1: 32, z0: -56, z1: -27, density: 0.9 },
-    { x0: 46, x1: 82, z0: -56, z1: -27, density: 0.9 },
-    { x0: 94, x1: 126, z0: -38, z1: 18, density: 0.75 },
+    { x0: -60, x1: -27, z0: -56, z1: -26, density: 1 },
+    { x0: -13, x1: 32, z0: -56, z1: -26, density: 1 },
+    { x0: 45, x1: 82, z0: -56, z1: -26, density: 1 },
+    // Expansão periférica oeste e leste para adensar o bairro MT
+    { x0: -102, x1: -76, z0: -48, z1: 48, density: 0.92 },
+    { x0: 93, x1: 124, z0: -48, z1: 48, density: 0.92 },
   ];
 
   for (const blk of blockDefs) {
-    for (let x = blk.x0; x <= blk.x1; x += 12.2) {
-      for (let z = blk.z0; z <= blk.z1; z += 11.4) {
+    for (let x = blk.x0; x <= blk.x1; x += 10.6) {
+      for (let z = blk.z0; z <= blk.z1; z += 10.2) {
         if (rng() > blk.density) continue;
-        // Mantém corredor frontal central livre para a câmera hero
-        if (x > 2 && x < 28 && z > 27 && z < 44) continue;
-        const jx = x + (rng() - 0.5) * 2.2;
-        const jz = z + (rng() - 0.5) * 2.0;
+        // Pequeno recuo na entrada frontal da estação para visada limpa
+        if (x > 4 && x < 18 && z > 27 && z < 35) continue;
+        const jx = x + (rng() - 0.5) * 1.6;
+        const jz = z + (rng() - 0.5) * 1.6;
         const isSobrado = rng() < 0.3;
         houses.push({
           x: jx,

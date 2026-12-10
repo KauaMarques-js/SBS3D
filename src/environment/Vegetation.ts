@@ -6,7 +6,7 @@ import {
   hasComandoRegional,
   hasRuralHighway,
 } from '../presets/siteConfig';
-import { isInsideComandoRegional } from './ComandoRegional';
+import { isInsideComandoRegional, SISPEN_PRISON_BOUNDS } from './ComandoRegional';
 import { getHighwayCenterZ, getHighwayExclusionInfo } from './RuralHighway';
 import {
   COMPOUND_BOUNDS,
@@ -509,7 +509,16 @@ export function buildVegetation(
       z > COMPOUND_BOUNDS.zMin - margin &&
       z < COMPOUND_BOUNDS.zMax + margin;
     if (inSBS) return true;
-    return isCR && isInsideComandoRegional(x, z, margin);
+    if (isCR) {
+      if (isInsideComandoRegional(x, z, margin)) return true;
+      const inPrison =
+        x > SISPEN_PRISON_BOUNDS.xMin - margin &&
+        x < SISPEN_PRISON_BOUNDS.xMax + margin &&
+        z > SISPEN_PRISON_BOUNDS.zMin - margin &&
+        z < SISPEN_PRISON_BOUNDS.zMax + margin;
+      if (inPrison) return true;
+    }
+    return false;
   };
 
   const isOnRoad = (x: number, z: number, halfWidth: number): boolean => {
@@ -568,11 +577,11 @@ export function buildVegetation(
 
   const groveCenters = [
     { x: -42, z: -26, r: 22 },
-    { x: 28, z: -34, r: 22 },
+    { x: 54, z: -38, r: 18 },
     { x: -46, z: 18, r: 22 },
     { x: 58, z: 10, r: 20 },
-    { x: -12, z: -58, r: 28 },
-    { x: 64, z: -46, r: 30 },
+    { x: -12, z: -58, r: 24 },
+    { x: 64, z: -46, r: 26 },
   ];
 
   interface PlacedTree {
@@ -609,13 +618,19 @@ export function buildVegetation(
       }
       tries++;
     } while (
-      tries < 28 &&
+      tries < 36 &&
       (isInsideCompound(x, z, 9.0) ||
         isOnRoad(x, z, isHighway ? 7.6 : 6.2) ||
         // Corredor de visada 100% livre para a câmera do Menu Inicial e Visão Panorâmica
         (x > -34 && x < 54 && z > 2 && z < 74) ||
         Math.hypot(x - REMOTE_TOWER_POS.x, z - REMOTE_TOWER_POS.z) < 18)
     );
+    if (isInsideCompound(x, z, 6.0)) {
+      const safeAngle = rng() * Math.PI * 2;
+      const safeRadius = 62 + rng() * 34;
+      x = Math.cos(safeAngle) * safeRadius;
+      z = -Math.abs(Math.sin(safeAngle) * safeRadius) - 18;
+    }
 
     const y = getTerrainHeight(x, z);
     const scaleH = 3.4 + rng() * 2.5;
