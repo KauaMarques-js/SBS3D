@@ -10,7 +10,8 @@ import {
   hasRuralHighway,
 } from '../presets/siteConfig';
 import { distanceToComandoRegional } from './ComandoRegional';
-import { getHighwayCenterZ, getHighwayExclusionInfo } from './RuralHighway';
+import { getHighwayExclusionInfo } from './RuralHighway';
+import { getHighwayCenterZ, getRuralConnectorDistance } from './RuralRoadLayout';
 
 export const COMPOUND_BOUNDS = getActiveSiteConfig().compoundBounds;
 
@@ -30,7 +31,7 @@ export function getTerrainHeight(x: number, z: number): number {
     // - Planície nivelada ao redor da estação (r <= 42m), da faixa de domínio da rodovia (±14m) e do terreno do CR
     // - Colinas suaves e baixas apenas ao fundo/horizonte, preservando a elevação suave da torre remota
     const stationFlat = THREE.MathUtils.smoothstep(dist, 42.0, 96.0);
-    const dHighway = Math.abs(z - getHighwayCenterZ(x));
+    const dHighway = Math.min(Math.abs(z - getHighwayCenterZ(x)), getRuralConnectorDistance(x, z));
     const corridorFlat = THREE.MathUtils.smoothstep(dHighway, 14.0, 40.0);
     const crFlat = hasComandoRegional(ACTIVE_ENVIRONMENT)
       ? THREE.MathUtils.smoothstep(distanceToComandoRegional(x, z), 12.0, 36.0)

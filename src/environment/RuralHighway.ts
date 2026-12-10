@@ -7,29 +7,18 @@ import {
   hasComandoRegional,
 } from '../presets/siteConfig';
 import { getTerrainHeight } from './TerrainAndYard';
+import {
+  HIGHWAY_HALF_WIDTH,
+  HIGHWAY_SHOULDER_OUTER,
+  JOINED_HIGHWAY_END_X,
+  eastRuralConnector,
+  getHighwayCenterZ,
+  getHighwayNormalXZ,
+  getRuralConnectorDistance,
+  westRuralConnector,
+} from './RuralRoadLayout';
 
-// Larguras da rodovia rural (pista simples + acostamentos de terra avermelhada)
-export const HIGHWAY_HALF_WIDTH = 3.8; // 7.6m de asfalto (duas faixas)
-export const HIGHWAY_SHOULDER_OUTER = 7.25; // Acostamento se estende até 7.25m do eixo
-
-/**
- * Traçado suave da rodovia rural passando NA FRENTE (+Z) da estação SBS e do COMANDO REGIONAL,
- * alinhando fachada do CR, guarita, portão da SBS, gabinete e Teltronic para o mesmo lado da estrada
- * (fiel à composição de `refs/conceito-cr-sbs.jpg`).
- */
-export function getHighwayCenterZ(x: number): number {
-  return 21.8 + x * 0.085 + Math.sin(x * 0.014) * 2.2;
-}
-
-/**
- * Vetor normal unitário no plano XZ apontando do eixo da rodovia para longe da estação (+Z).
- * O sentido negativo (-normal) aponta para o lado da estação SBS / COMANDO REGIONAL.
- */
-export function getHighwayNormalXZ(x: number): { nx: number; nz: number } {
-  const dzdx = 0.085 + 0.0308 * Math.cos(x * 0.014);
-  const len = Math.hypot(-dzdx, 1);
-  return { nx: -dzdx / len, nz: 1 / len };
-}
+export { HIGHWAY_HALF_WIDTH, HIGHWAY_SHOULDER_OUTER, getHighwayCenterZ, getHighwayNormalXZ } from './RuralRoadLayout';
 
 // Curva curta de terra batida e cascalho ligando o acostamento frontal da rodovia ao portão da SBS BT
 const ACCESS_CURVE_FRONT = new THREE.CatmullRomCurve3([
@@ -86,7 +75,7 @@ export function getHighwayExclusionInfo(
 ): HighwayExclusionInfo {
   const hz = getHighwayCenterZ(x);
   const { nz } = getHighwayNormalXZ(x);
-  const distToHighway = Math.abs(z - hz) * nz;
+  const distToHighway = Math.min(Math.abs(z - hz) * nz, getRuralConnectorDistance(x, z));
 
   let distToAccess = Infinity;
   let localAccessHalfW = 2.35;
@@ -130,39 +119,30 @@ function createRng(seed: number): () => number {
  * com perfil transversal configurável (offset de altura + UVs limpos) para zero flutuação e zero z-fighting.
  */
 function buildConformedHighwayRibbon(
-  xMin: number,
-  xMax: number,
-  lengthSegs: number,
+  centerline: readonly { x: number; z: number; nx: number; nz: number }[],
   crossProfile: Array<{ offset: number; u: number; yLift: number }>,
   vTileMeters: number
 ): THREE.BufferGeometry {
   const cols = crossProfile.length;
-  const rows = lengthSegs + 1;
+  const rows = centerline.length;
   const positions = new Float32Array(rows * cols * 3);
   const uvs = new Float32Array(rows * cols * 2);
   const indices: number[] = [];
 
   let arcLen = 0;
-  let prevCx = xMin;
-  let prevCz = getHighwayCenterZ(xMin);
+  let previous = centerline[0];
 
   for (let r = 0; r < rows; r++) {
-    const t = r / lengthSegs;
-    const cx = THREE.MathUtils.lerp(xMin, xMax, t);
-    const cz = getHighwayCenterZ(cx);
-    if (r > 0) {
-      arcLen += Math.hypot(cx - prevCx, cz - prevCz);
-    }
-    prevCx = cx;
-    prevCz = cz;
-
-    const { nx, nz } = getHighwayNormalXZ(cx);
+    const point = centerline[r];
+    const { x, z, nx, nz } = point;
+    arcLen += Math.hypot(x - previous.x, z - previous.z);
+    previous = point;
     const vCoord = arcLen / vTileMeters;
 
     for (let c = 0; c < cols; c++) {
       const cp = crossProfile[c];
-      const vx = cx + nx * cp.offset;
-      const vz = cz + nz * cp.offset;
+      const vx = x + nx * cp.offset;
+      const vz = z + nz * cp.offset;
       const vy = getTerrainHeight(vx, vz) + cp.yLift;
 
       const vIdx = r * cols + c;
@@ -175,7 +155,7 @@ function buildConformedHighwayRibbon(
     }
   }
 
-  for (let r = 0; r < lengthSegs; r++) {
+  for (let r = 0; r < rows - 1; r++) {
     for (let c = 0; c < cols - 1; c++) {
       const a = r * cols + c;
       const b = a + 1;
@@ -272,7 +252,8 @@ export interface RuralHighwayBuildResult {
  */
 export function buildRuralHighway(
   pbr: PBRLibrary,
-  envPreset: EnvironmentPreset = ACTIVE_ENVIRONMENT
+  envPreset: EnvironmentPreset = ACTIVE_ENVIRONMENT,
+  joinCity = false
 ): RuralHighwayBuildResult {
   const withCR = hasComandoRegional(envPreset);
   const root = new THREE.Group();
@@ -291,15 +272,34 @@ export function buildRuralHighway(
   // ===========================================================================
   // 1. PISTA ASFALTADA + ACOSTAMENTOS EM TERRA AVERMELHADA (conformados ao terreno)
   // ===========================================================================
-  const roadXMin = -186;
-  const roadXMax = 186;
-  const roadSegs = 164;
+  const roadEnd = joinCity ? JOINED_HIGHWAY_END_X : 186;
+  const roadSegs = Math.ceil(roadEnd * 2 / 2.25);
+  const sampleConnector = (curve: THREE.CubicBezierCurve3, west: boolean) => {
+    const length = curve.getLength();
+    const segments = Math.ceil(length / 1.5);
+    const cityTrim = 4.25 / length;
+    return Array.from({ length: segments }, (_, i) => {
+      const u = west
+        ? THREE.MathUtils.lerp(cityTrim, 1, i / segments)
+        : THREE.MathUtils.lerp(0, 1 - cityTrim, (i + 1) / segments);
+      const point = curve.getPointAt(u);
+      const tangent = curve.getTangentAt(u);
+      return { x: point.x, z: point.z, nx: -tangent.z, nz: tangent.x };
+    });
+  };
+  const centerline = Array.from({ length: roadSegs + 1 }, (_, i) => {
+    const x = THREE.MathUtils.lerp(-roadEnd, roadEnd, i / roadSegs);
+    return { x, z: getHighwayCenterZ(x), ...getHighwayNormalXZ(x) };
+  });
+  if (joinCity) {
+    // Uma única fita compartilha vértices e mantém a fase da pintura nas curvas.
+    centerline.unshift(...sampleConnector(westRuralConnector, true));
+    centerline.push(...sampleConnector(eastRuralConnector, false));
+  }
 
   const asphaltGeo = trackGeo(
     buildConformedHighwayRibbon(
-      roadXMin,
-      roadXMax,
-      roadSegs,
+      centerline,
       [
         { offset: -HIGHWAY_HALF_WIDTH, u: 0.0, yLift: 0.06 },
         { offset: -HIGHWAY_HALF_WIDTH * 0.5, u: 0.25, yLift: 0.095 },
@@ -319,9 +319,7 @@ export function buildRuralHighway(
   // Acostamento lado da estação (-Z relativo à pista)
   const stationShoulderGeo = trackGeo(
     buildConformedHighwayRibbon(
-      roadXMin,
-      roadXMax,
-      roadSegs,
+      centerline,
       [
         { offset: -HIGHWAY_SHOULDER_OUTER, u: 1.0, yLift: 0.025 },
         { offset: -HIGHWAY_HALF_WIDTH - 1.4, u: 0.45, yLift: 0.045 },
@@ -339,9 +337,7 @@ export function buildRuralHighway(
   // Acostamento lado externo (+Z relativo à pista)
   const outerShoulderGeo = trackGeo(
     buildConformedHighwayRibbon(
-      roadXMin,
-      roadXMax,
-      roadSegs,
+      centerline,
       [
         { offset: HIGHWAY_HALF_WIDTH - 0.25, u: 0.0, yLift: 0.052 },
         { offset: HIGHWAY_HALF_WIDTH + 1.4, u: 0.45, yLift: 0.045 },

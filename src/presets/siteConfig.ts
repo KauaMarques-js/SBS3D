@@ -1,11 +1,20 @@
 export type SiteTier = 'BT' | 'MT' | 'AT';
 export type SecurityForce = 'SISPEN' | 'CBMT' | 'PM_CR';
+export type RadioMode = 'TMO' | 'DMO' | 'REPEATER' | 'GATEWAY';
+export type RadioModeFilter = 'ALL' | RadioMode;
+export const RADIO_MODE_COLORS: Record<RadioMode, number> = {
+  TMO: 0x00e5ff,
+  DMO: 0xff9f1c,
+  REPEATER: 0x22c55e,
+  GATEWAY: 0xa855f7,
+};
 export type EnvironmentPreset = 'campo-aberto' | 'rodovia-rural' | 'rodovia-cr';
 
 export interface SiteSceneConfig {
   tier: SiteTier;
   force: SecurityForce;
   showRFSignals: boolean;
+  activeRadioMode: RadioModeFilter;
 }
 
 export const DEFAULT_FORCE_BY_TIER: Record<SiteTier, SecurityForce> = {
@@ -78,6 +87,7 @@ const currentSceneConfig: SiteSceneConfig = {
   tier: ACTIVE_SITE_TIER,
   force: DEFAULT_FORCE_BY_TIER[ACTIVE_SITE_TIER],
   showRFSignals: true,
+  activeRadioMode: 'ALL',
 };
 let currentEnvironment: EnvironmentPreset = ACTIVE_ENVIRONMENT;
 
@@ -99,6 +109,9 @@ export function setSceneConfig(next: Partial<SiteSceneConfig>): SiteSceneConfig 
   }
   if (typeof next.showRFSignals === 'boolean') {
     currentSceneConfig.showRFSignals = next.showRFSignals;
+  }
+  if (next.activeRadioMode && ['ALL', 'TMO', 'DMO', 'REPEATER', 'GATEWAY'].includes(next.activeRadioMode)) {
+    currentSceneConfig.activeRadioMode = next.activeRadioMode;
   }
   return { ...currentSceneConfig };
 }

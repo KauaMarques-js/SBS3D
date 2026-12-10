@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import gsap from 'gsap';
-import { TOWER_OMNI_MOUNT_Y } from '../models/TorreTransmissao';
-import { VtrAgent } from './TrafficSystem';
+import { RADIO_MODE_COLORS, RadioMode, RadioModeFilter, SiteTier } from '../presets/siteConfig';
+import { VtrAgent } from './VtrFleet';
 
 export interface RFTowerNode {
+  tier: SiteTier;
   /** Posição mundial da base da torre no triângulo */
   basePosition: THREE.Vector3;
   /** Posição mundial do topo da antena Omni (origem dos arcos RF para as VTRs) */
@@ -25,6 +25,8 @@ export interface RFSignalSystem {
   group: THREE.Group;
   getConnectedVtrCount(): number;
   setVisible(visible: boolean): void;
+  setMode(mode: RadioModeFilter): void;
+  getConnectedTower(agent: VtrAgent): SiteTier | undefined;
   update(elapsedSeconds: number): void;
   dispose(): void;
 }
@@ -35,19 +37,19 @@ interface TowerVisualNode {
   activeVtrs: number;
 }
 
-interface VtrLinkSlot {
-  agent: VtrAgent;
-  spreadX: number;
-  spreadZ: number;
-  connected: boolean;
-  assignedTowerIdx: number;
-  fadeState: { opacity: number };
-  beamGeo: THREE.BufferGeometry;
-  beamMat: THREE.ShaderMaterial;
-  beamMesh: THREE.Mesh;
-  ringMat: THREE.ShaderMaterial;
-  ringMesh: THREE.Mesh;
-  originAnchor: THREE.Vector3;
+type BeamPhase = 'BOTH' | 'FIRST' | 'FIRST_EVEN' | 'FIRST_ODD' | 'SECOND' | 'BLOCKED';
+
+interface Beam {
+  mode: RadioMode;
+  from: VtrAgent;
+  to: VtrAgent | null;
+  phase: BeamPhase;
+  lift: number;
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  vertices: THREE.BufferAttribute;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+  opacity: number;
 }
 
 const ARC_SEGMENTS = 28;
@@ -102,6 +104,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
   root.name = 'RFSignalSystem_Triangle';
 
   const disposables: Array<{ dispose(): void }> = [];
+  const microwaveMaterials: THREE.ShaderMaterial[] = [];
   const timeUniforms: Array<{ value: number }> = [];
 
   // ===========================================================================
@@ -126,6 +129,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime,
+        uOpacity: { value: 1 },
         uDashFreq: { value: dashFreq },
         uColorCore: { value: new THREE.Color(0x9ef5ff) },
         uColorGlow: { value: new THREE.Color(0x38bdf8) },
@@ -140,6 +144,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
       fragmentShader: `
         uniform float uTime;
         uniform float uDashFreq;
+        uniform float uOpacity;
         uniform vec3 uColorCore;
         uniform vec3 uColorGlow;
         varying vec2 vUv;
@@ -153,11 +158,12 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
 
           float intensity = (0.22 + dash * 0.45 + pulseFwd * 1.15 + pulseBack * 0.85) * endFade;
           vec3 col = mix(uColorGlow, uColorCore, clamp(pulseFwd + pulseBack, 0.0, 1.0));
-          gl_FragColor = vec4(col * intensity, clamp(intensity * 0.82, 0.0, 0.96));
+          gl_FragColor = vec4(col * intensity, clamp(intensity * 0.82, 0.0, 0.96) * uOpacity);
         }
       `,
     });
     disposables.push(linkMat);
+    microwaveMaterials.push(linkMat);
 
     const linkMesh = new THREE.Mesh(tubeGeo, linkMat);
     linkMesh.frustumCulled = false;
@@ -177,6 +183,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
     blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: waveTime,
+      uOpacity: { value: 1 },
       uColor: { value: new THREE.Color(0x38d9f5) },
     },
     vertexShader: `
@@ -188,6 +195,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform float uOpacity;
       uniform vec3 uColor;
       varying vec2 vUv;
 
@@ -206,7 +214,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
 
         float alpha = clamp((ring1 + ring2) * 0.14 + boundary * 0.14 + centerGlow, 0.0, 0.18);
         alpha *= smoothstep(1.0, 0.94, r);
-        gl_FragColor = vec4(uColor, alpha);
+        gl_FragColor = vec4(uColor, alpha * uOpacity);
       }
     `,
   });
@@ -280,23 +288,24 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
   ringGeo.rotateX(-Math.PI / 2);
   disposables.push(ringGeo);
 
-  const fallbackOrigin =
-    config.towers[0]?.omniTopPosition.clone() ?? new THREE.Vector3(0, TOWER_OMNI_MOUNT_Y + 2.4, 0);
-
-  const slots: VtrLinkSlot[] = config.vtrAgents.map((agent, idx) => {
-    const beamGeo = createArcRibbonGeometry();
-    disposables.push(beamGeo);
-
-    const beamMat = new THREE.ShaderMaterial({
+  const createBeam = (
+    mode: RadioMode, from: VtrAgent, to: VtrAgent | null,
+    color: number, phase: BeamPhase, lift: number
+  ): Beam => {
+    const geo = createArcRibbonGeometry();
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      depthTest: phase !== 'BLOCKED',
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       uniforms: {
-        uTime: waveTime,
         uOpacity: { value: 0 },
-        uColorCore: { value: new THREE.Color(0xcffafe) },
-        uColorEdge: { value: new THREE.Color(0x22d3ee) },
+        uColorCore: { value: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45) },
+        uColorEdge: { value: new THREE.Color(color) },
+        uForward: { value: -2 },
+        uReverse: { value: -2 },
+        uBlocked: { value: Number(phase === 'BLOCKED') },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -306,42 +315,106 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
         }
       `,
       fragmentShader: `
-        uniform float uTime;
         uniform float uOpacity;
         uniform vec3 uColorCore;
         uniform vec3 uColorEdge;
+        uniform float uForward;
+        uniform float uReverse;
+        uniform float uBlocked;
         varying vec2 vUv;
 
         void main() {
           float crossDist = abs(vUv.y - 0.5) * 2.0;
           float core = exp(-crossDist * crossDist * 5.2);
-          float pulse = exp(-pow(fract(vUv.x * 2.6 - uTime * 1.15) - 0.5, 2.0) * 42.0);
-          float pulse2 = exp(-pow(fract(vUv.x * 2.6 - uTime * 1.15 + 0.5) - 0.5, 2.0) * 42.0);
-          float endFade = smoothstep(0.0, 0.05, vUv.x) * smoothstep(1.0, 0.94, vUv.x);
-
-          float lum = (0.58 + (pulse + pulse2) * 0.72) * core * endFade;
-          vec3 col = mix(uColorEdge, uColorCore, clamp(core * 0.75 + pulse * 0.6, 0.0, 1.0));
-          gl_FragColor = vec4(col * lum, clamp(lum * uOpacity, 0.0, 0.95));
+          float fwd = vUv.x - uForward;
+          float rev = vUv.x - uReverse;
+          float pulse = exp(-fwd * fwd * 180.0) + exp(-rev * rev * 180.0);
+          float endFade = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.96, 1.0, vUv.x));
+          float dash = step(0.48, fract(vUv.x * 17.0));
+          float blocked = dash * step(0.065, abs(vUv.x - 0.5));
+          float lum = mix(0.52 + pulse * 0.92, blocked * 0.72, uBlocked) * core * endFade;
+          vec3 col = mix(uColorEdge, uColorCore, clamp(pulse, 0.0, 1.0));
+          gl_FragColor = vec4(col * lum, clamp(lum * uOpacity, 0.0, 1.0));
         }
       `,
     });
-    disposables.push(beamMat);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = `RF-${mode}-${from.id}-${to?.id ?? 'ERB'}-${phase}`;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.renderOrder = 7;
+    root.add(mesh);
+    disposables.push(geo, mat);
+    return {
+      mode, from, to, phase, lift, mesh,
+      vertices: geo.getAttribute('position') as THREE.BufferAttribute,
+      start: new THREE.Vector3(Infinity, Infinity, Infinity),
+      end: new THREE.Vector3(Infinity, Infinity, Infinity),
+      opacity: 0,
+    };
+  };
 
-    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-    beamMesh.frustumCulled = false;
-    beamMesh.visible = false;
-    beamMesh.renderOrder = 7;
-    root.add(beamMesh);
+  const beams: Beam[] = [];
+  const towerAssignments = new Map<string, number>();
+  const radioGroups = new Map<string, VtrAgent[]>();
+  const gatewayHubs = new Map<string, VtrAgent>();
+  for (const agent of config.vtrAgents) {
+    if (agent.radioMode === 'TMO') {
+      beams.push(createBeam('TMO', agent, null, RADIO_MODE_COLORS.TMO, 'BOTH', 8));
+      towerAssignments.set(agent.id, -1);
+      continue;
+    }
+    const group = radioGroups.get(agent.pairGroupId);
+    if (group) group.push(agent);
+    else radioGroups.set(agent.pairGroupId, [agent]);
+  }
+  for (const [id, agents] of radioGroups) {
+    switch (agents[0].radioMode) {
+      case 'DMO':
+        if (agents.length >= 2) {
+          beams.push(createBeam('DMO', agents[0], agents[1], RADIO_MODE_COLORS.DMO, 'BOTH', 2.4));
+        }
+        break;
+      case 'REPEATER': {
+        const hub = agents.find((agent) => agent.role === 'REPEATER_HUB');
+        const [a, b] = agents.filter((agent) => agent.role === 'REPEATER_END');
+        if (!a || !b || !hub) break;
+        beams.push(
+          createBeam('REPEATER', a, hub, RADIO_MODE_COLORS.REPEATER, 'FIRST', 2.5),
+          createBeam('REPEATER', hub, b, RADIO_MODE_COLORS.REPEATER, 'SECOND', 2.5),
+          createBeam('REPEATER', a, b, 0xff343e, 'BLOCKED', 0)
+        );
+        break;
+      }
+      case 'GATEWAY': {
+        const hub = agents.find((agent) => agent.role === 'GATEWAY_HUB');
+        if (!hub) break;
+        gatewayHubs.set(id, hub);
+        towerAssignments.set(hub.id, -1);
+        beams.push(createBeam('GATEWAY', hub, null, RADIO_MODE_COLORS.TMO, 'SECOND', 8));
+        let endpoint = 0;
+        for (const agent of agents) {
+          if (agent.role !== 'GATEWAY_END') continue;
+          beams.push(createBeam('GATEWAY', agent, hub, RADIO_MODE_COLORS.DMO,
+            endpoint++ % 2 === 0 ? 'FIRST_EVEN' : 'FIRST_ODD', 2.1));
+        }
+        break;
+      }
+    }
+  }
 
-    const ringMat = new THREE.ShaderMaterial({
+  const rings = config.vtrAgents.map((agent) => {
+    const onRoof = agent.role === 'REPEATER_HUB' || agent.role === 'GATEWAY_HUB';
+    const color = new THREE.Color(RADIO_MODE_COLORS[agent.radioMode]);
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: waveTime,
         uOpacity: { value: 0 },
-        uColorInner: { value: new THREE.Color(0x67e8f9) },
-        uColorOuter: { value: new THREE.Color(0x06b6d4) },
+        uFlash: { value: 0 },
+        uColor: { value: color },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -353,191 +426,188 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
       fragmentShader: `
         uniform float uTime;
         uniform float uOpacity;
-        uniform vec3 uColorInner;
-        uniform vec3 uColorOuter;
+        uniform float uFlash;
+        uniform vec3 uColor;
         varying vec2 vUv;
 
         void main() {
-          vec2 p = (vUv - 0.5) * 2.0;
-          float r = length(p);
+          float r = length((vUv - 0.5) * 2.0);
           if (r > 1.0) discard;
-
-          float pulse = 0.82 + 0.18 * sin(uTime * 5.2);
-          float innerRing = exp(-pow((r - 0.54) * 14.0, 2.0));
-          float outerRing = exp(-pow((r - 0.84) * 14.0, 2.0)) * pulse;
-          float sweep = exp(-pow((r - fract(uTime * 0.55) * 0.92) * 18.0, 2.0)) * 0.55;
-          float fill = (1.0 - smoothstep(0.2, 0.86, r)) * 0.16;
-
-          float a = clamp((innerRing * 0.95 + outerRing * 0.85 + sweep + fill) * uOpacity, 0.0, 0.92);
-          vec3 col = mix(uColorOuter, uColorInner, clamp(innerRing + sweep, 0.0, 1.0));
-          gl_FragColor = vec4(col, a);
+          float inner = (r - 0.51) * 20.0;
+          float outer = (r - 0.82) * 22.0;
+          float d = (r - mix(0.25, 0.92, fract(uTime * 0.52))) * 20.0;
+          float edge = exp(-inner * inner) * 0.50 + exp(-outer * outer) * 0.42;
+          float flash = exp(-d*d) * (0.30 + uFlash);
+          gl_FragColor = vec4(uColor, min(1.0, (edge + flash) * uOpacity));
         }
       `,
     });
-    disposables.push(ringMat);
-
-    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-    ringMesh.visible = false;
-    ringMesh.renderOrder = 4;
-    root.add(ringMesh);
-
-    const spreadX = ((idx % 3) - 1) * 0.45;
-    const spreadZ = (idx % 2 === 0 ? 1 : -1) * 0.18;
-
-    return {
-      agent,
-      spreadX,
-      spreadZ,
-      connected: false,
-      assignedTowerIdx: -1,
-      fadeState: { opacity: 0 },
-      beamGeo,
-      beamMat,
-      beamMesh,
-      ringMat,
-      ringMesh,
-      originAnchor: fallbackOrigin.clone(),
-    };
+    const mesh = new THREE.Mesh(ringGeo, mat);
+    mesh.name = `RF-ANEL-${agent.id}`;
+    mesh.scale.setScalar(agent.radioMode === 'DMO' ? 2.2 : 1);
+    mesh.renderOrder = onRoof ? 8 : 4;
+    disposables.push(mat);
+    root.add(mesh);
+    return { agent, mesh, onRoof };
   });
 
-  // Vetores pré-alocados para atualização in-place (ZERO GC / alocações no frame loop!)
   const p0 = new THREE.Vector3();
   const p1 = new THREE.Vector3();
   const p2 = new THREE.Vector3();
   const pt = new THREE.Vector3();
-  const tan = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
   const sideA = new THREE.Vector3();
   const sideB = new THREE.Vector3();
-  const upVec = new THREE.Vector3(0, 1, 0);
-  const altVec = new THREE.Vector3(1, 0, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3(1, 0, 0);
+  const firstDelta = new THREE.Vector3();
+  const secondDelta = new THREE.Vector3();
   const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
   let connectedCount = 0;
+  let activeMode: RadioModeFilter = 'ALL';
+  let lastTime = 0;
 
-  const updateArcGeometry = (slot: VtrLinkSlot): void => {
-    p0.copy(slot.originAnchor);
-    p2.set(
-      slot.agent.position.x,
-      slot.agent.position.y + slot.agent.roofHeight,
-      slot.agent.position.z
-    );
-    p1.set(
-      (p0.x + p2.x) * 0.5,
-      Math.max(p0.y, p2.y) + 5.2,
-      (p0.z + p2.z) * 0.5 + 3.2
-    );
+  const roofPosition = (agent: VtrAgent, target: THREE.Vector3) => {
+    target.copy(agent.position);
+    target.y += agent.roofHeight;
+  };
 
-    const posAttr = slot.beamGeo.attributes.position as THREE.BufferAttribute;
+  const updateArcGeometry = (beam: Beam, tower: RFTowerNode | undefined): void => {
+    roofPosition(beam.from, p0);
+    if (beam.to) roofPosition(beam.to, p2);
+    else if (tower) p2.copy(tower.omniTopPosition);
+    else return;
+    if (beam.start.equals(p0) && beam.end.equals(p2)) return;
+    beam.start.copy(p0);
+    beam.end.copy(p2);
+    p1.addVectors(p0, p2).multiplyScalar(0.5);
+    p1.y += beam.lift;
+    if (tower) p1.y += Math.abs(p2.y - p0.y) * 0.42;
+
+    const vertices = beam.vertices;
     const vertsPerRibbon = (ARC_SEGMENTS + 1) * 2;
-
+    firstDelta.subVectors(p1, p0);
+    secondDelta.subVectors(p2, p1);
     for (let i = 0; i <= ARC_SEGMENTS; i++) {
       const t = i / ARC_SEGMENTS;
       curve.getPoint(t, pt);
-      curve.getTangent(t, tan).normalize();
-
-      const refAxis = Math.abs(tan.y) > 0.92 ? altVec : upVec;
-      sideA.crossVectors(tan, refAxis).normalize();
-      sideB.crossVectors(tan, sideA).normalize();
-
-      const w = 0.22 * (1.0 - 0.35 * t);
-
-      const i0 = i * 2;
-      posAttr.setXYZ(i0, pt.x - sideA.x * w, pt.y - sideA.y * w, pt.z - sideA.z * w);
-      posAttr.setXYZ(i0 + 1, pt.x + sideA.x * w, pt.y + sideA.y * w, pt.z + sideA.z * w);
-
-      const j0 = vertsPerRibbon + i * 2;
-      posAttr.setXYZ(j0, pt.x - sideB.x * w, pt.y - sideB.y * w, pt.z - sideB.z * w);
-      posAttr.setXYZ(j0 + 1, pt.x + sideB.x * w, pt.y + sideB.y * w, pt.z + sideB.z * w);
+      tangent.copy(firstDelta).lerp(secondDelta, t).normalize();
+      sideA.crossVectors(tangent, Math.abs(tangent.y) > 0.92 ? right : up).normalize();
+      sideB.crossVectors(tangent, sideA).normalize();
+      const width = beam.phase === 'BLOCKED' ? 0.11 : tower ? 0.28 : 0.18;
+      const j = i * 2;
+      vertices.setXYZ(j, pt.x - sideA.x * width, pt.y - sideA.y * width, pt.z - sideA.z * width);
+      vertices.setXYZ(j + 1, pt.x + sideA.x * width, pt.y + sideA.y * width, pt.z + sideA.z * width);
+      const k = vertsPerRibbon + j;
+      vertices.setXYZ(k, pt.x - sideB.x * width, pt.y - sideB.y * width, pt.z - sideB.z * width);
+      vertices.setXYZ(k + 1, pt.x + sideB.x * width, pt.y + sideB.y * width, pt.z + sideB.z * width);
     }
-
-    posAttr.needsUpdate = true;
+    vertices.needsUpdate = true;
   };
+
+  const modeOpacity = (mode: RadioMode): number => activeMode === 'ALL' || activeMode === mode ? 1 : 0.15;
 
   return {
     group: root,
-    getConnectedVtrCount: () => (root.visible ? connectedCount : 0),
-    setVisible(visible: boolean) {
+    getConnectedVtrCount: () => root.visible ? connectedCount : 0,
+    getConnectedTower(agent: VtrAgent): SiteTier | undefined {
+      const hub = agent.radioMode === 'GATEWAY' ? gatewayHubs.get(agent.pairGroupId) : agent;
+      return hub ? config.towers[towerAssignments.get(hub.id) ?? -1]?.tier : undefined;
+    },
+    setVisible(visible) {
       root.visible = visible;
     },
-    update(elapsedSeconds: number) {
+    setMode(mode) {
+      activeMode = mode;
+      sharedWaveMat.uniforms.uOpacity.value = activeMode === 'GATEWAY' ? 0.7 : modeOpacity('TMO');
+      for (const material of microwaveMaterials) {
+        material.uniforms.uOpacity.value = activeMode === 'GATEWAY' ? 1 : modeOpacity('TMO');
+      }
+    },
+    update(elapsed) {
+      const dt = Math.min(0.1, Math.max(0, elapsed - lastTime));
+      lastTime = elapsed;
       if (!root.visible) return;
-      for (let i = 0; i < timeUniforms.length; i++) {
-        timeUniforms[i].value = elapsedSeconds;
-      }
+      for (const time of timeUniforms) time.value = elapsed;
+      for (const tower of towerVisuals) tower.activeVtrs = 0;
+      const stage = (elapsed / 2.5) % 1;
+      const evenCycle = Math.floor(elapsed / 2.5) % 2 === 0;
+      connectedCount = 0;
 
-      for (let t = 0; t < towerVisuals.length; t++) {
-        towerVisuals[t].activeVtrs = 0;
-      }
-
-      let activeNow = 0;
-      for (let i = 0; i < slots.length; i++) {
-        const slot = slots[i];
-
-        // Handover automático: seleciona a torre mais próxima dentro do raio de cobertura
-        let bestIdx = -1;
-        let bestDist = Infinity;
-        for (let t = 0; t < towerVisuals.length; t++) {
-          const tn = towerVisuals[t].node;
-          const dist = Math.hypot(
-            slot.agent.position.x - tn.basePosition.x,
-            slot.agent.position.z - tn.basePosition.z
-          );
-          if (dist <= tn.coverageRadius && dist < bestDist) {
-            bestDist = dist;
-            bestIdx = t;
+      for (const beam of beams) {
+        let towerIndex = -1;
+        if (!beam.to) {
+          let bestDistance = Infinity;
+          const oldIndex = towerAssignments.get(beam.from.id) ?? -1;
+          for (let i = 0; i < towerVisuals.length; i++) {
+            const node = towerVisuals[i].node;
+            const distance = Math.hypot(beam.from.position.x - node.basePosition.x,
+              beam.from.position.z - node.basePosition.z);
+            if (distance > node.coverageRadius) continue;
+            const score = distance - (oldIndex === i ? 7 : 0);
+            if (score >= bestDistance) continue;
+            bestDistance = score;
+            towerIndex = i;
+          }
+          towerAssignments.set(beam.from.id, towerIndex);
+          if (towerIndex >= 0) {
+            connectedCount++;
+            towerVisuals[towerIndex].activeVtrs++;
+            if (oldIndex !== towerIndex) beam.opacity = 0;
           }
         }
 
-        const inside = bestIdx !== -1;
-        if (inside && bestIdx !== slot.assignedTowerIdx) {
-          slot.assignedTowerIdx = bestIdx;
-          const targetTop = towerVisuals[bestIdx].node.omniTopPosition;
-          slot.originAnchor.set(
-            targetTop.x + slot.spreadX,
-            targetTop.y,
-            targetTop.z + slot.spreadZ
-          );
+        const connected = !!beam.to || towerIndex >= 0;
+        const targetOpacity = connected ? 1 : 0;
+        beam.opacity += (targetOpacity - beam.opacity) * Math.min(1, dt * 8);
+        beam.mesh.visible = beam.opacity > 0.015;
+        if (!beam.mesh.visible) continue;
+        const uniforms = beam.mesh.material.uniforms;
+        uniforms.uOpacity.value = beam.opacity * modeOpacity(beam.mode);
+        let forward = -2;
+        let reverse = -2;
+        switch (beam.phase) {
+          case 'BOTH':
+            forward = (elapsed * 0.7) % 1;
+            reverse = 1 - (elapsed * 0.7 + 0.5) % 1;
+            break;
+          case 'FIRST':
+          case 'FIRST_EVEN':
+          case 'FIRST_ODD':
+            if (stage < 0.46 && (beam.phase === 'FIRST' || (beam.phase === 'FIRST_EVEN') === evenCycle)) {
+              forward = stage / 0.46;
+            }
+            break;
+          case 'SECOND':
+            if (stage >= 0.46 && stage < 0.92) forward = (stage - 0.46) / 0.46;
+            break;
         }
-
-        if (inside !== slot.connected) {
-          slot.connected = inside;
-          gsap.killTweensOf(slot.fadeState);
-          gsap.to(slot.fadeState, {
-            opacity: inside ? 1 : 0,
-            duration: inside ? 0.45 : 0.55,
-            ease: inside ? 'power2.out' : 'power2.in',
-          });
-        }
-
-        const op = slot.fadeState.opacity;
-        const visible = op > 0.01 && slot.assignedTowerIdx !== -1;
-        slot.beamMesh.visible = visible;
-        slot.ringMesh.visible = visible;
-        slot.beamMat.uniforms.uOpacity.value = op;
-        slot.ringMat.uniforms.uOpacity.value = op;
-
-        if (visible) {
-          activeNow++;
-          towerVisuals[slot.assignedTowerIdx].activeVtrs++;
-          updateArcGeometry(slot);
-          slot.ringMesh.position.set(
-            slot.agent.position.x,
-            slot.agent.position.y + 0.14,
-            slot.agent.position.z
-          );
-        }
+        uniforms.uForward.value = forward;
+        uniforms.uReverse.value = reverse;
+        updateArcGeometry(beam, towerVisuals[towerIndex]?.node);
       }
 
-      connectedCount = activeNow;
-      for (let t = 0; t < towerVisuals.length; t++) {
-        const tv = towerVisuals[t];
-        const targetGlow = tv.activeVtrs > 0 ? 1.0 : 0.0;
-        tv.omniGlowMat.uniforms.uStrength.value +=
-          (targetGlow - tv.omniGlowMat.uniforms.uStrength.value) * 0.08;
+      for (const ring of rings) {
+        const { agent, mesh, onRoof } = ring;
+        const arrival = stage - 0.46;
+        const flash = onRoof && arrival >= 0 ? Math.max(0, 1 - arrival / 0.20) : 0;
+        const state = agent.radioMode === 'TMO' && (towerAssignments.get(agent.id) ?? -1) < 0 ? 0 : 1;
+        mesh.visible = state > 0;
+        mesh.material.uniforms.uOpacity.value = state * modeOpacity(agent.radioMode) * (onRoof ? 0.32 + 0.68 * flash : 1);
+        mesh.material.uniforms.uFlash.value = flash;
+        mesh.position.copy(agent.position);
+        mesh.position.y += onRoof ? agent.roofHeight + 0.14 : 0.12;
+        if (onRoof) mesh.scale.setScalar(0.37 + THREE.MathUtils.clamp(arrival / 0.20, 0, 1) * 0.65);
+      }
+
+      for (const tower of towerVisuals) {
+        const glow = tower.omniGlowMat.uniforms.uStrength;
+        const target = tower.activeVtrs > 0 ? Math.max(modeOpacity('TMO'), modeOpacity('GATEWAY') * 0.65) : 0;
+        glow.value += (target - glow.value) * Math.min(1, dt * 7);
       }
     },
     dispose() {
-      slots.forEach((s) => gsap.killTweensOf(s.fadeState));
-      disposables.forEach((d) => d.dispose());
+      for (const disposable of disposables) disposable.dispose();
     },
   };
 }

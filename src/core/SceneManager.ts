@@ -287,6 +287,14 @@ export class SceneManager {
     this.callbacks.push(cb);
   }
 
+  private measuredFrames = 0;
+  private measuredSeconds = 0;
+  private fps = 0;
+
+  public getFps(): number {
+    return this.paused ? 0 : this.fps;
+  }
+
   private readonly tick = (): void => {
     if (this.paused) {
       this.rafId = 0;
@@ -294,7 +302,15 @@ export class SceneManager {
     }
 
     this.rafId = requestAnimationFrame(this.tick);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const frameSeconds = this.clock.getDelta();
+    const dt = Math.min(frameSeconds, 0.12);
+    this.measuredFrames++;
+    this.measuredSeconds += frameSeconds;
+    if (this.measuredSeconds >= 1) {
+      this.fps = Math.round(this.measuredFrames / this.measuredSeconds);
+      this.measuredFrames = 0;
+      this.measuredSeconds = 0;
+    }
     this.accumulatedElapsed += dt;
     const elapsed = this.accumulatedElapsed;
 

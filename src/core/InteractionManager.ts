@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { EquipmentId } from '../data/sbsEquipment';
 import { SiteTier, getActiveSiteConfig } from '../presets/siteConfig';
+import { VtrAgent } from '../systems/VtrFleet';
 
 export interface InteractionCallbacks {
   onSelect: (id: EquipmentId, tier: SiteTier) => void;
   onDismiss: () => void;
+  onSelectVtr: (id: string) => void;
+  onStopFollowing: () => boolean;
   isShelterOpen: (tier: SiteTier) => boolean;
   onHoverChange?: (
     id: EquipmentId | null,
@@ -46,6 +49,8 @@ export class InteractionManager {
   private readonly pointer = new THREE.Vector2();
 
   private readonly clickableMeshes: THREE.Object3D[] = [];
+  private readonly vtrMeshes: THREE.Object3D[] = [];
+  private readonly vtrHits: THREE.Intersection[] = [];
   private readonly highlightGroups = new Map<EquipmentKey, HighlightableEntry[]>();
 
   private hoveredKey: EquipmentKey | null = null;
@@ -65,6 +70,7 @@ export class InteractionManager {
     camera: THREE.PerspectiveCamera,
     domElement: HTMLElement,
     stationsByTier: Map<SiteTier, Map<EquipmentId, THREE.Group>>,
+    vtrAgents: readonly VtrAgent[],
     callbacks: InteractionCallbacks
   ) {
     this.camera = camera;
@@ -76,6 +82,11 @@ export class InteractionManager {
     stationsByTier.forEach((equipmentGroups, tier) => {
       this.indexStationGroups(tier, equipmentGroups);
     });
+    for (const vtr of vtrAgents) {
+      vtr.meshRoot.traverse((object) => {
+        if (object instanceof THREE.Mesh && !object.userData.ignoreRaycast) this.vtrMeshes.push(object);
+      });
+    }
 
     this.domElement.style.cursor = 'default';
     this.domElement.addEventListener('pointerdown', this.onPointerDown);
@@ -232,6 +243,12 @@ export class InteractionManager {
     }
 
     return null;
+  }
+
+  private raycastVtr(): string | undefined {
+    this.vtrHits.length = 0;
+    this.raycaster.intersectObjects(this.vtrMeshes, false, this.vtrHits);
+    return this.vtrHits[0]?.object.userData.vtrId as string | undefined;
   }
 
   private applyGroupHighlight(key: EquipmentKey, mode: 'none' | 'hover' | 'selected'): void {
@@ -434,9 +451,9 @@ export class InteractionManager {
     if (hitKey !== this.hoveredKey) {
       if (hitKey) this.cancelDiscoveryWave();
       this.hoveredKey = hitKey;
-      this.domElement.style.cursor = hitKey ? 'pointer' : 'grab';
       this.refreshHighlights();
     }
+    this.domElement.style.cursor = hitKey || this.raycastVtr() ? 'pointer' : 'grab';
     this.callbacks.onHoverChange?.(hit?.id ?? null, hit?.tier ?? null, e.clientX, e.clientY);
   };
 
@@ -460,7 +477,7 @@ export class InteractionManager {
     if (e.pointerType === 'mouse') {
       const hoverAfter = this.raycastEquipment(e.clientX, e.clientY);
       this.hoveredKey = hoverAfter ? makeKey(hoverAfter.tier, hoverAfter.id) : null;
-      this.domElement.style.cursor = this.hoveredKey ? 'pointer' : 'grab';
+      this.domElement.style.cursor = this.hoveredKey || this.raycastVtr() ? 'pointer' : 'grab';
       this.refreshHighlights();
     }
 
@@ -471,7 +488,15 @@ export class InteractionManager {
       this.callbacks.onHoverChange?.(null, null, e.clientX, e.clientY);
       this.triggerTapRipple(e.clientX, e.clientY);
       this.callbacks.onSelect(clicked.id, clicked.tier);
-    } else if (
+      return;
+    }
+    const vtr = this.raycastVtr();
+    if (vtr) {
+      this.triggerTapRipple(e.clientX, e.clientY);
+      this.callbacks.onSelectVtr(vtr);
+      return;
+    }
+    if (
       this.selectedKey !== null ||
       this.callbacks.isShelterOpen('BT') ||
       this.callbacks.isShelterOpen('MT') ||
@@ -501,6 +526,7 @@ export class InteractionManager {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (!this.enabled) return;
+    if (e.key === 'Escape' && this.callbacks.onStopFollowing()) return;
     if (
       e.key === 'Escape' &&
       (this.selectedKey !== null ||

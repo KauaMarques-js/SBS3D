@@ -18,6 +18,7 @@ import {
   hasRuralHighway,
 } from '../presets/siteConfig';
 import { SBS_EASES } from './gsapSetup';
+import { VtrAgent } from '../systems/VtrFleet';
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
@@ -31,6 +32,7 @@ export class CameraController {
   public readonly controls: OrbitControls;
   private readonly camera: THREE.PerspectiveCamera;
   private flightTl: gsap.core.Timeline | null = null;
+  private stationReturnFlight: gsap.core.Timeline | null = null;
   private prefersReducedMotion = false;
 
   // Estado do Modo Menu (órbita aérea suave e controles travados até "Começar Experiência")
@@ -45,6 +47,17 @@ export class CameraController {
   private activeHeroPose: CameraPose = HERO_CAMERA_POSE;
   private activeWorldOffset: readonly [number, number, number] = TIER_WORLD_OFFSETS.BT;
   private isCrossWorldFlying = false;
+  private freeView = false;
+  private followedVtr: VtrAgent | null = null;
+  private followTween: gsap.core.Tween | null = null;
+  private followApproach = false;
+  private readonly followProgress = { value: 1 };
+  private readonly followAnchor = new THREE.Vector3();
+  private readonly followNext = new THREE.Vector3();
+  private readonly followDelta = new THREE.Vector3();
+  private readonly followStartCamera = new THREE.Vector3();
+  private readonly followStartTarget = new THREE.Vector3();
+  private readonly followOffset = new THREE.Vector3();
 
   constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement) {
     this.camera = camera;
@@ -68,7 +81,7 @@ export class CameraController {
     });
 
     // Prioridade absoluta do usuário após iniciar: arrastar/zoom cancela o voo GSAP imediatamente
-    this.controls.addEventListener('start', this.cancelActiveFlight);
+    this.controls.addEventListener('start', this.handleOrbitStart);
 
     // Calcular raio e ângulo base para flutuação/órbita aérea sutil no menu
     this.menuOffset.subVectors(this.menuAnchorPos, this.menuTarget);
@@ -98,6 +111,8 @@ export class CameraController {
     tier: SiteTier,
     immediateSnap = false
   ): void {
+    this.stopFollowing();
+    this.freeView = false;
     this.activeHeroPose = heroPose;
     this.activeWorldOffset = TIER_WORLD_OFFSETS[tier];
     this.menuAnchorPos.set(...menuPose.position);
@@ -263,6 +278,8 @@ export class CameraController {
    * à pose aérea do Menu Inicial (posição + alvo + FOV 45 -> 54), retomando o idle sem salto.
    */
   public createReturnToMenuTimeline(): gsap.core.Timeline {
+    this.stopFollowing();
+    this.freeView = false;
     this.menuIdleActive = false;
     this.cancelActiveFlight();
     this.controls.enabled = false;
@@ -331,6 +348,8 @@ export class CameraController {
   }
 
   public focusOn(pose: CameraPose, overrideDuration?: number): void {
+    this.stopFollowing();
+    this.freeView = false;
     this.cancelActiveFlight();
 
     const destPos = new THREE.Vector3(...pose.position);
@@ -371,13 +390,88 @@ export class CameraController {
 
   public cancelActiveFlight = (): void => {
     this.isCrossWorldFlying = false;
+    this.stationReturnFlight = null;
     if (this.flightTl) {
       this.flightTl.kill();
       this.flightTl = null;
     }
   };
 
-  public update(elapsedSeconds: number): void {
+  public get followedVtrId(): string | null {
+    return this.followedVtr?.id ?? null;
+  }
+
+  public followVtr(agent: VtrAgent): void {
+    this.stopFollowing();
+    this.cancelActiveFlight();
+    this.freeView = true;
+    this.followedVtr = agent;
+    this.followAnchor.copy(agent.position);
+    this.followAnchor.y += 1.3;
+    this.followStartCamera.subVectors(this.camera.position, this.followAnchor);
+    this.followStartTarget.subVectors(this.controls.target, this.followAnchor);
+    this.setFollowOffset(agent);
+    this.followProgress.value = this.prefersReducedMotion ? 1 : 0;
+    this.followApproach = !this.prefersReducedMotion;
+    if (this.prefersReducedMotion) {
+      this.camera.position.copy(this.followAnchor).add(this.followOffset);
+      this.controls.target.copy(this.followAnchor);
+      return;
+    }
+    this.followTween = gsap.to(this.followProgress, {
+      value: 1,
+      duration: 0.9,
+      ease: 'power2.out',
+      onComplete: () => { this.followTween = null; },
+    });
+  }
+
+  public stopFollowing(): boolean {
+    if (!this.followedVtr) return false;
+    this.followedVtr = null;
+    this.followTween?.kill();
+    this.followTween = null;
+    this.followApproach = false;
+    return true;
+  }
+
+  public protectStationReturn(): void {
+    this.stationReturnFlight = this.flightTl;
+  }
+
+  private handleOrbitStart = (): void => {
+    if (this.followApproach || (this.flightTl && this.flightTl === this.stationReturnFlight)) return;
+    this.cancelActiveFlight();
+  };
+
+  private setFollowOffset(agent: VtrAgent): void {
+    if (agent.radioMode === 'GATEWAY' && agent.position.z < TIER_WORLD_OFFSETS.BT[2]) {
+      // Enquadra o corredor interno por cima da muralha do SISPEN.
+      this.followOffset.set(9, 19, -12);
+      return;
+    }
+    this.followOffset.set(8, 6, -12).applyAxisAngle(WORLD_UP, agent.meshRoot.rotation.y);
+  }
+
+  private updateFollow(agent: VtrAgent, delta: number): void {
+    this.followNext.copy(agent.position);
+    this.followNext.y += 1.3;
+    this.followDelta.copy(this.followNext).sub(this.followAnchor)
+      .multiplyScalar(1 - Math.exp(-delta * 14));
+    this.followAnchor.add(this.followDelta);
+    const blend = this.followProgress.value;
+    if (this.followApproach) {
+      this.setFollowOffset(agent);
+      this.camera.position.copy(this.followStartCamera).lerp(this.followOffset, blend).add(this.followAnchor);
+      this.controls.target.copy(this.followStartTarget).multiplyScalar(1 - blend).add(this.followAnchor);
+      if (blend === 1) this.followApproach = false;
+      return;
+    }
+    this.camera.position.add(this.followDelta);
+    this.controls.target.add(this.followDelta);
+  }
+
+  public update(elapsedSeconds: number, deltaSeconds: number): void {
     this.lastElapsed = elapsedSeconds;
 
     if (this.menuIdleActive) {
@@ -396,6 +490,7 @@ export class CameraController {
       return;
     }
 
+    if (this.followedVtr) this.updateFollow(this.followedVtr, deltaSeconds);
     if (this.controls.enabled) {
       this.controls.update();
     } else {
@@ -412,8 +507,8 @@ export class CameraController {
     const maxCamY = this.isCrossWorldFlying ? 140 : 88;
     this.camera.position.y = gsap.utils.clamp(groundY + 0.72, maxCamY, this.camera.position.y);
 
-    // Durante voo GSAP entre vértices BT/MT/AT não prende o target no vértice antigo
-    if (this.isCrossWorldFlying) return;
+    // Durante a transição GSAP, o alvo acompanha a trajetória até a vista escolhida.
+    if (this.flightTl || this.freeView) return;
 
     // Mantém o ponto de foco e o zoom restritos ao vértice ativo (evita sair para áreas sem textura entre chunks)
     const currentTier = getCurrentSiteTier();
@@ -428,8 +523,9 @@ export class CameraController {
   }
 
   public dispose(): void {
+    this.stopFollowing();
     this.cancelActiveFlight();
-    this.controls.removeEventListener('start', this.cancelActiveFlight);
+    this.controls.removeEventListener('start', this.handleOrbitStart);
     this.controls.dispose();
   }
 }

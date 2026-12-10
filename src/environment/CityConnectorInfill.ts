@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { PBRLibrary } from '../materials/pbrLibrary';
 import { TIER_WORLD_OFFSETS } from '../presets/siteConfig';
-import { getHighwayCenterZ } from './RuralHighway';
+import { buildCityTrafficRoute, sampleCityTrafficRoute } from '../systems/CityTrafficRoute';
+import { VtrAgent, VtrSpec, createVtrFleet } from '../systems/VtrFleet';
+import { SISPEN_PRISON_BOUNDS } from './ComandoRegional';
+import {
+  HIGHWAY_SHOULDER_OUTER, JOINED_HIGHWAY_END_X, NORTH_BELT_Z,
+  eastRuralConnector, getHighwayCenterZ, westRuralConnector,
+} from './RuralRoadLayout';
 import { getTerrainHeight } from './TerrainAndYard';
 import {
   CondoWallRect,
@@ -15,7 +21,9 @@ import { ExclusionZone, ExtraTreeSpot, isPointInExclusionZones } from './Vegetat
 export interface CityConnectorInfillResult {
   group: THREE.Group;
   treeSpots: ExtraTreeSpot[];
+  vtrAgents: readonly VtrAgent[];
   exclusionZones: ExclusionZone[];
+  update(elapsedSeconds: number, deltaSeconds: number): void;
   dispose(): void;
 }
 
@@ -81,7 +89,7 @@ export function getValleyElevation(wx: number, wz: number): number {
  * - Dentro do terreno rural da BT, acompanha o relevo suave de getTerrainHeight.
  * - Rampa suave ao sair da borda sul da BT para o plano urbano nivelado y = 0.
  */
-function getUnifiedGroundY(wx: number, wz: number): number {
+export function getUnifiedGroundY(wx: number, wz: number): number {
   const [btx, , btz] = TIER_WORLD_OFFSETS.BT;
   const lx = wx - btx;
   const lz = wz - btz;
@@ -97,80 +105,23 @@ function getUnifiedGroundY(wx: number, wz: number): number {
 }
 
 /**
- * Constrói um trecho de rodovia segmentado que acompanha o relevo do terreno sem flutuar nem enterrar.
- */
-function createConformingHighwayRibbon(
-  points: Array<[number, number]>,
-  width: number,
-  yOffset: number,
-  material: THREE.Material,
-  disposables: Array<{ dispose(): void }>
-): THREE.Mesh {
-  const curve = new THREE.CatmullRomCurve3(
-    points.map(([x, z]) => new THREE.Vector3(x, 0, z))
-  );
-  const totalLen = curve.getLength();
-  const segs = Math.max(20, Math.round(totalLen / 5.5));
-  const halfW = width * 0.5;
-
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const p = curve.getPointAt(t);
-    const tan = curve.getTangentAt(t).normalize();
-    const nx = -tan.z;
-    const nz = tan.x;
-
-    const lx = p.x - nx * halfW;
-    const lz = p.z - nz * halfW;
-    const rx = p.x + nx * halfW;
-    const rz = p.z + nz * halfW;
-
-    const ly = getUnifiedGroundY(lx, lz) + yOffset;
-    const ry = getUnifiedGroundY(rx, rz) + yOffset;
-
-    positions.push(lx, ly, lz, rx, ry, rz);
-    const vCoord = (t * totalLen) / 14.0;
-    uvs.push(0, vCoord, 1, vCoord);
-
-    if (i < segs) {
-      const base = i * 2;
-      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  disposables.push(geo);
-
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.receiveShadow = true;
-  mesh.castShadow = false;
-  lockStatic(mesh);
-  return mesh;
-}
-
-/**
  * POPULAÇÃO URBANA CONTÍNUA EM QUADRAS DENSAS + RODOVIAS DE LIGAÇÃO PARA A BT
  * - 100% reaproveitamento dos mesmos assets existentes (casas, sobrados, Mercado Central,
  *   prédios residenciais/comerciais, asfalto, calçadas, faixas, postes e árvores da BT).
  * - Toda quadra urbana tem calçada completa e ocupação densa (zero casa solta na grama, zero prédio em rua).
  */
-export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillResult {
+export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean, hasBtFacility: boolean): CityConnectorInfillResult {
   const root = new THREE.Group();
   root.name = 'UnifiedCityConnectorInfill';
   const disposables: Array<{ dispose(): void }> = [];
   const rng = createRng(7331);
 
   const btOff = TIER_WORLD_OFFSETS.BT;
-  const mtOff = TIER_WORLD_OFFSETS.MT;
   const atOff = TIER_WORLD_OFFSETS.AT;
+  const northBeltZ = NORTH_BELT_Z;
+  const southAvenueZ = 217;
+  const westBeltX = -309;
+  const eastBeltX = 329;
 
   // =========================================================================
   // 1. MALHA VIÁRIA CONTÍNUA UNINDO MT <-> CENTRO <-> AT (SEM PONTAS SOLTAS)
@@ -202,15 +153,15 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
   // Avenidas Leste-Oeste no miolo central (ligam X = -56 até X = +56, onde MT e AT continuam!)
   addFlatRoad(0, 174.6, 10.6, 122, true, 0.054);
   addFlatRoad(0, 135.5, 9.2, 122, true, 0.052);
-  addFlatRoad(0, 217.0, 8.8, 122, true, 0.052);
+  addFlatRoad(0, southAvenueZ, 8.8, 122, true, 0.052);
   // Z = 91.0 (arterial norte): da Perimetral Oeste (x = -309) até a avenida norte da AT (x = +56)
   addFlatRoad(-126.5, 91.0, 9.4, 374, true, 0.054);
   // Z = 48.0 (Perimetral Norte): fecha TODAS as transversais de Perimetral Oeste (-309) até Perimetral Leste (+329)
-  addFlatRoad(10.0, 48.0, 9.0, 647, true, 0.054);
+  addFlatRoad(10.0, northBeltZ, 9.0, 647, true, 0.054);
 
   // Perimetrais Oeste (x = -309) e Leste (x = +329): fecham TODAS as 5 avenidas E-W sem nenhuma rua sem saída!
-  addFlatRoad(-309.0, 132.5, 8.6, 177, false, 0.046);
-  addFlatRoad(329.0, 132.5, 9.2, 177, false, 0.046);
+  addFlatRoad(westBeltX, 132.5, 8.6, 177, false, 0.046);
+  addFlatRoad(eastBeltX, 132.5, 9.2, 177, false, 0.046);
 
   // Ruas transversais Norte-Sul no miolo entre MT e AT (fechadas entre Z = 48 e Z = 217)
   addFlatRoad(-56, 132.5, 8.6, 177, false, 0.046);
@@ -237,46 +188,130 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
   }
 
   // =========================================================================
-  // 2. RODOVIAS RURAIS LIGANDO A CIDADE (MT, CENTRO E AT) ATÉ AS PONTAS EXATAS DA RODOVIA BT (ZERO PONTAS SOLTAS)
+  // 2. CONECTORES COMPARTILHADOS COM A MALHA DA RODOVIA BT
   // =========================================================================
-  const btWestEndX = btOff[0] - 184;
-  const btWestEndZ = btOff[2] + getHighwayCenterZ(-184);
-  const btEastEndX = btOff[0] + 184;
-  const btEastEndZ = btOff[2] + getHighwayCenterZ(184);
+  const toWorldConnector = (source: THREE.CubicBezierCurve3): THREE.CubicBezierCurve3 => {
+    const curve = source.clone();
+    const offset = new THREE.Vector3(...btOff);
+    for (const point of [curve.v0, curve.v1, curve.v2, curve.v3]) point.add(offset);
+    return curve;
+  };
+  const westConnector = toWorldConnector(westRuralConnector);
+  const eastConnector = toWorldConnector(eastRuralConnector);
+  const connectorExclusions = hasBtHighway ? [westConnector, eastConnector].map((curve) => {
+    const bounds = new THREE.Box3().setFromPoints(curve.getSpacedPoints(32));
+    const margin = HIGHWAY_SHOULDER_OUTER + 2;
+    return {
+      xMin: bounds.min.x - margin,
+      xMax: bounds.max.x + margin,
+      zMin: bounds.min.z - margin,
+      zMax: bounds.max.z + margin,
+    };
+  }) : [];
 
-  const westHighwayPts: Array<[number, number]> = [
-    [mtOff[0] + 38.5, 48.0],
-    [mtOff[0] + 38.5, -18],
-    [-166, -105],
-    [-178, -172],
-    [btWestEndX, btWestEndZ],
-  ];
-  root.add(
-    createConformingHighwayRibbon(westHighwayPts, 8.4, 0.062, pbr.highwayAsphalt, disposables)
-  );
+  // =========================================================================
+  // 2B. ROTAS FECHADAS ENTRE CIDADES E RODOVIAS
+  // Cada veículo percorre a cidade, entra numa ligação, cruza a BT e pode
+  // sair por outra ligação. Os laços fechados evitam desaparecer ou reaparecer.
+  // =========================================================================
+  const bodyGeo = new THREE.BoxGeometry(1.76, 0.56, 4.1);
+  const cabinGeo = new THREE.BoxGeometry(1.56, 0.52, 1.98);
+  const shadowGeo = new THREE.PlaneGeometry(2.4, 4.6);
+  shadowGeo.rotateX(-Math.PI / 2);
+  disposables.push(bodyGeo, cabinGeo, shadowGeo);
 
-  const eastHighwayPts: Array<[number, number]> = [
-    [atOff[0] - 21.0, 48.0],
-    [atOff[0] - 21.0, -18],
-    [176, -98],
-    [182, -155],
-    [btEastEndX, btEastEndZ],
-  ];
-  root.add(
-    createConformingHighwayRibbon(eastHighwayPts, 8.4, 0.062, pbr.highwayAsphalt, disposables)
-  );
+  const cabinMat = new THREE.MeshStandardMaterial({
+    color: 0x1e2630,
+    roughness: 0.24,
+    metalness: 0.25,
+  });
+  disposables.push(cabinMat);
 
-  const btMidZ = btOff[2] + getHighwayCenterZ(0);
-  const centerHighwayPts: Array<[number, number]> = [
-    [0, 48.0],
-    [-2, -25],
-    [-5, -105],
-    [-3, -168],
-    [0, btMidZ + 2.0],
+  const mtNorth = new THREE.Vector3(westBeltX, 0, northBeltZ);
+  const mtSouth = new THREE.Vector3(westBeltX, 0, southAvenueZ);
+  const atNorth = new THREE.Vector3(eastBeltX, 0, northBeltZ);
+  const atSouth = new THREE.Vector3(eastBeltX, 0, southAvenueZ);
+
+  const centerlines: THREE.Curve<THREE.Vector3>[] = [
+    new THREE.LineCurve3(atNorth, atSouth),
+    new THREE.LineCurve3(atSouth, mtSouth),
+    new THREE.LineCurve3(mtSouth, mtNorth),
   ];
-  root.add(
-    createConformingHighwayRibbon(centerHighwayPts, 8.2, 0.060, pbr.highwayAsphalt, disposables)
+  if (hasBtHighway) {
+    const btTrunk = new THREE.CatmullRomCurve3(
+      Array.from({ length: JOINED_HIGHWAY_END_X / 2 + 1 }, (_, i) => {
+        const x = -JOINED_HIGHWAY_END_X + i * 4;
+        return new THREE.Vector3(btOff[0] + x, 0, btOff[2] + getHighwayCenterZ(x));
+      })
+    );
+    centerlines.push(
+      new THREE.LineCurve3(mtNorth, westConnector.v0),
+      westConnector,
+      btTrunk,
+      eastConnector,
+      new THREE.LineCurve3(eastConnector.v3, atNorth)
+    );
+  } else {
+    centerlines.push(new THREE.LineCurve3(mtNorth, atNorth));
+  }
+
+  const vtrSpecs: VtrSpec[] = [
+    { id: 'PM-01', force: 'PM_CR', radioMode: 'TMO', role: 'TMO', pairGroupId: 'PM-01' },
+    { id: 'CB-01', force: 'CBMT', radioMode: 'TMO', role: 'TMO', pairGroupId: 'CB-01' },
+    { id: 'PP-01', force: 'SISPEN', radioMode: 'TMO', role: 'TMO', pairGroupId: 'PP-01' },
+    { id: 'PM-02', force: 'PM_CR', radioMode: 'TMO', role: 'TMO', pairGroupId: 'PM-02' },
+    { id: 'CB-02', force: 'CBMT', radioMode: 'DMO', role: 'DMO_PAIR', pairGroupId: 'COMBOIO' },
+    { id: 'CB-03', force: 'CBMT', radioMode: 'DMO', role: 'DMO_PAIR', pairGroupId: 'COMBOIO' },
+    { id: 'PM-03', force: 'PM_CR', radioMode: 'REPEATER', role: 'REPEATER_END', pairGroupId: 'QUADRA' },
+    { id: 'CB-04', force: 'CBMT', radioMode: 'REPEATER', role: 'REPEATER_HUB', pairGroupId: 'QUADRA' },
+    { id: 'PM-04', force: 'PM_CR', radioMode: 'REPEATER', role: 'REPEATER_END', pairGroupId: 'QUADRA' },
+    { id: 'PP-02', force: 'SISPEN', radioMode: 'GATEWAY', role: 'GATEWAY_HUB', pairGroupId: 'PATIO' },
+    { id: 'PP-03', force: 'SISPEN', radioMode: 'GATEWAY', role: 'GATEWAY_END', pairGroupId: 'PATIO' },
+    { id: 'PP-04', force: 'SISPEN', radioMode: 'GATEWAY', role: 'GATEWAY_END', pairGroupId: 'PATIO' },
+  ];
+  const vtrFleet = createVtrFleet(pbr, vtrSpecs);
+  root.add(vtrFleet.group);
+  const ringTraffic = ([1, -1] as const).map((direction, index) => ({
+    route: sampleCityTrafficRoute(buildCityTrafficRoute(centerlines, direction)),
+    distance: index === 0 ? 0 : 26,
+  }));
+  const convoyWest = hasBtHighway ? -56 : 0;
+  const convoyEast = convoyWest + 56;
+  const convoyNorth = hasBtHighway ? northBeltZ : 91;
+  const convoySouth = hasBtHighway ? 91 : 135.5;
+  const convoyCorners = [
+    new THREE.Vector3(convoyWest, 0, convoyNorth),
+    new THREE.Vector3(convoyWest, 0, convoySouth),
+    new THREE.Vector3(convoyEast, 0, convoySouth),
+    new THREE.Vector3(convoyEast, 0, convoyNorth),
+  ];
+  const convoyRoads = convoyCorners.map((point, i) =>
+    new THREE.LineCurve3(point, convoyCorners[(i + 1) % convoyCorners.length])
   );
+  const convoyRoute = sampleCityTrafficRoute(buildCityTrafficRoute(convoyRoads, 1));
+  let convoyDistance = 0;
+  const carsPerDirection = 8;
+  const routeCarCount = carsPerDirection * ringTraffic.length;
+  const routeBodies = new THREE.InstancedMesh(bodyGeo, pbr.civilCarSide, routeCarCount);
+  const routeCabins = new THREE.InstancedMesh(cabinGeo, cabinMat, routeCarCount);
+  const routeShadows = new THREE.InstancedMesh(shadowGeo, pbr.contactAORect, routeCarCount);
+  routeBodies.castShadow = false;
+  routeBodies.receiveShadow = true;
+  routeBodies.frustumCulled = false;
+  routeCabins.frustumCulled = false;
+  routeShadows.frustumCulled = false;
+  routeShadows.renderOrder = 3;
+
+  const routePalette = [
+    new THREE.Color(0xd8dce0),
+    new THREE.Color(0xf0f2f4),
+    new THREE.Color(0x4c545e),
+    new THREE.Color(0x2d4466),
+  ];
+  for (let idx = 0; idx < routeCarCount; idx++) {
+    routeBodies.setColorAt(idx, routePalette[idx % routePalette.length]);
+  }
+  root.add(routeBodies, routeCabins, routeShadows);
 
   // =========================================================================
   // 3. ZONAS DE EXCLUSÃO E BLOQUEIO TOTAL DE RUAS (ZERO PRÉDIO/CASA EM VIA)
@@ -288,10 +323,8 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
     { xMin: -325, xMax: -68, zMin: 96, zMax: 226 },
     { xMin: 46, xMax: 355, zMin: 8, zMax: 228 },
     { xMin: -190, xMax: 190, zMin: -425, zMax: -45 },
-    // Faixas das 3 rodovias rurais até a BT
-    { xMin: -192, xMax: -146, zMin: -240, zMax: 54 },
-    { xMin: 158, xMax: 194, zMin: -210, zMax: 54 },
-    { xMin: -14, xMax: 10, zMin: -225, zMax: 54 },
+    // Faixas das 2 rodovias laterais até a BT
+    ...connectorExclusions,
   ];
 
   // Núcleos já populados de MT e AT (preserva 100% intacto o que já existe lá)
@@ -301,7 +334,7 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
     { xMin: -195, xMax: 195, zMin: -425, zMax: -42 }, // BT rural
   ];
 
-  // TODAS as vias do chunk unificado (MT + Centro + AT + 3 Rodovias)
+  // TODAS as vias do chunk unificado (MT + Centro + AT + 2 Rodovias laterais)
   const roadBoxes: Box2D[] = [
     { xMin: -330, xMax: 350, zMin: 169.0, zMax: 180.2 },
     { xMin: -330, xMax: 350, zMin: 130.5, zMax: 140.5 },
@@ -326,9 +359,7 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
     { xMin: 228.0, xMax: 239.5, zMin: 40, zMax: 230 },
     { xMin: 278.0, xMax: 288.0, zMin: 40, zMax: 230 },
     // Rodovias rurais
-    { xMin: -172.0, xMax: -149.0, zMin: -235, zMax: 54 },
-    { xMin: 159.0, xMax: 183.0, zMin: -210, zMax: 54 },
-    { xMin: -13.0, xMax: 9.0, zMin: -225, zMax: 54 },
+    ...connectorExclusions,
   ];
 
   const placedBoxes: Box2D[] = [];
@@ -652,7 +683,7 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
   }
 
   // =========================================================================
-  // 6. POSTES DE ILUMINAÇÃO NO MIOLO URBANO + AO LONGO DAS 3 RODOVIAS PARA A BT
+  // 6. POSTES DE ILUMINAÇÃO NO MIOLO URBANO + AO LONGO DAS 2 RODOVIAS PARA A BT
   // =========================================================================
   const poleCoords: Array<[number, number, number]> = [];
   for (let x = -72; x <= 72; x += 24) {
@@ -664,13 +695,26 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
   }
   for (let z = 34; z >= -185; z -= 36) {
     poleCoords.push([-10.5, z, 0]);
-    poleCoords.push([-166.5, z, 0]);
-    poleCoords.push([180.5, z, Math.PI]);
+  }
+  if (hasBtHighway) {
+    for (const [curve, fromStart] of [[westConnector, true], [eastConnector, false]] as const) {
+      const length = curve.getLength();
+      const side = fromStart ? -1 : 1;
+      for (let distance = 15; distance < length - 32; distance += 36) {
+        const t = fromStart ? distance / length : 1 - distance / length;
+        const point = curve.getPointAt(t);
+        const tangent = curve.getTangentAt(t);
+        const nx = -tangent.z * side;
+        const nz = tangent.x * side;
+        const offset = HIGHWAY_SHOULDER_OUTER + 1.6;
+        poleCoords.push([point.x + nx * offset, point.z + nz * offset, Math.atan2(nz, -nx)]);
+      }
+    }
   }
   root.add(buildUrbanStreetProps(pbr, poleCoords, disposables));
 
   // =========================================================================
-  // 7. ÁRVORES ORIGINAIS DA BT NAS MARGENS DAS 3 RODOVIAS RURAIS (Z < 42)
+  // 7. ÁRVORES ORIGINAIS DA BT NAS MARGENS DAS 2 RODOVIAS RURAIS (Z < 42)
   // =========================================================================
   const treeSpots: ExtraTreeSpot[] = [];
   const tryPushTree = (tx: number, tz: number, scale: number, tintHex?: number) => {
@@ -687,7 +731,7 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
     });
   };
 
-  // Vegetação rural orgânica acompanhando as 3 rodovias entre a Perimetral Norte e a BT
+  // Vegetação rural orgânica acompanhando as 2 rodovias entre a Perimetral Norte e a BT
   for (let z = 32; z >= -185; z -= 20) {
     tryPushTree(-178 - rng() * 16, z + (rng() - 0.5) * 8, 1.0 + rng() * 0.3);
     tryPushTree(-138 + rng() * 16, z + (rng() - 0.5) * 8, 0.95 + rng() * 0.3);
@@ -728,11 +772,104 @@ export function buildCityConnectorInfill(pbr: PBRLibrary): CityConnectorInfillRe
     pushValleyTree(tx, tz, 0.95 + rng() * 0.42);
   }
 
+  // A repetidora fica na esquina, nas duas visadas livres em torno da quadra.
+  const repeaterPositions = [
+    { x: -54.1, z: 121.5, yaw: Math.PI },
+    { x: -50.5, z: 133.6, yaw: Math.PI / 2 },
+    { x: -25, z: 133.6, yaw: Math.PI / 2 },
+  ];
+  const prisonCenterX = (SISPEN_PRISON_BOUNDS.xMin + 1 + SISPEN_PRISON_BOUNDS.xMax - 0.8) * 0.5;
+  const gatewayY = hasBtFacility ? Math.max(0, getTerrainHeight(prisonCenterX, -23)) + 0.07 : 0.08;
+  const gatewayPositions = hasBtFacility
+    ? [
+      { x: btOff[0] + 8.9, z: btOff[2] - 30.8, yaw: -Math.PI / 2 },
+      { x: btOff[0] + 17.6, z: btOff[2] - 30.8, yaw: -Math.PI / 2 },
+      { x: btOff[0] + 26.3, z: btOff[2] - 30.8, yaw: -Math.PI / 2 },
+    ]
+    : [
+      { x: atOff[0] + 86.1, z: 123, yaw: 0 },
+      { x: atOff[0] + 86.1, z: 114, yaw: 0 },
+      { x: atOff[0] + 86.1, z: 105, yaw: 0 },
+    ];
+  const point = new THREE.Vector3();
+  const front = new THREE.Vector3();
+  const back = new THREE.Vector3();
+  const routeDummy = new THREE.Object3D();
+
+  const samplePose = (route: typeof convoyRoute, distance: number): number => {
+    route.pointAt(distance, point);
+    route.pointAt(distance + 0.5, front);
+    route.pointAt(distance - 0.5, back);
+    point.y = getUnifiedGroundY(point.x, point.z) + 0.1;
+    return Math.atan2(front.x - back.x, front.z - back.z);
+  };
+
+  const updateFixedRouteTraffic = (elapsed: number, deltaSeconds: number) => {
+    const dt = Math.min(deltaSeconds, 0.12);
+    for (let direction = 0; direction < ringTraffic.length; direction++) {
+      const traffic = ringTraffic[direction];
+      const spacing = traffic.route.length / (carsPerDirection + 2);
+      traffic.distance = (traffic.distance + 11 * dt) % traffic.route.length;
+      for (let slot = 0; slot < carsPerDirection + 2; slot++) {
+        const yaw = samplePose(traffic.route, traffic.distance + slot * spacing);
+        if (slot === 0 || slot === 5) {
+          const index = direction * 2 + Number(slot === 5);
+          vtrFleet.move(index, point.x, point.y, point.z, yaw, elapsed);
+          continue;
+        }
+        const car = direction * carsPerDirection + slot - (slot < 5 ? 1 : 2);
+        routeDummy.position.set(point.x, point.y + 0.44, point.z);
+        routeDummy.rotation.y = yaw;
+        routeDummy.updateMatrix();
+        routeBodies.setMatrixAt(car, routeDummy.matrix);
+
+        routeDummy.position.y = point.y + 0.94;
+        routeDummy.updateMatrix();
+        routeCabins.setMatrixAt(car, routeDummy.matrix);
+
+        routeDummy.position.y = point.y + 0.04;
+        routeDummy.updateMatrix();
+        routeShadows.setMatrixAt(car, routeDummy.matrix);
+      }
+    }
+
+    convoyDistance = (convoyDistance + 5.4 * dt) % convoyRoute.length;
+    for (let index = 0; index < 2; index++) {
+      const yaw = samplePose(convoyRoute, convoyDistance + index * 22);
+      vtrFleet.move(index + 4, point.x, point.y, point.z, yaw, elapsed);
+    }
+    for (let index = 0; index < 3; index++) {
+      const repeater = repeaterPositions[index];
+      // As patrulhas curtas mantêm a quadra entre os terminais e a visada da repetidora.
+      const patrol = 1.8 * Math.sin(elapsed * 0.55 + index);
+      const rx = repeater.x + (index === 0 ? 0 : patrol);
+      const rz = repeater.z + (index === 0 ? patrol : 0);
+      vtrFleet.move(index + 6, rx, 0.08, rz, repeater.yaw, elapsed);
+
+      const gateway = gatewayPositions[index];
+      // As viaturas manobram juntas dentro do corredor, longe da muralha.
+      const maneuver = 0.5 * (1 - Math.cos(elapsed * 0.9));
+      const gx = gateway.x + (hasBtFacility ? maneuver : 0);
+      const gz = gateway.z + (hasBtFacility ? 0 : maneuver);
+      vtrFleet.move(index + 9, gx, gatewayY, gz, gateway.yaw, elapsed);
+    }
+
+    routeBodies.instanceMatrix.needsUpdate = true;
+    routeCabins.instanceMatrix.needsUpdate = true;
+    routeShadows.instanceMatrix.needsUpdate = true;
+  };
+  updateFixedRouteTraffic(0, 0);
+
   return {
     group: root,
     treeSpots,
+    vtrAgents: vtrFleet.agents,
     exclusionZones,
+    update(elapsedSeconds: number, deltaSeconds: number) {
+      updateFixedRouteTraffic(elapsedSeconds, deltaSeconds);
+    },
     dispose() {
+      vtrFleet.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };

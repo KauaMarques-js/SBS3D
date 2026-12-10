@@ -46,6 +46,7 @@ import {
   ACTIVE_ENVIRONMENT,
   ACTIVE_SITE_TIER,
   DEFAULT_FORCE_BY_TIER,
+  RadioModeFilter,
   SECURITY_FORCE_META,
   SiteSceneConfig,
   SiteTier,
@@ -59,10 +60,12 @@ import {
   setSceneConfig,
 } from './presets/siteConfig';
 import { RFTowerNode, buildRFSignalSystem } from './systems/RFSignalSystem';
-import { TrafficSystem, VtrAgent, buildTrafficSystem } from './systems/TrafficSystem';
+import { TrafficSystem, buildTrafficSystem } from './systems/TrafficSystem';
+import { VtrAgent } from './systems/VtrFleet';
 import { EquipmentDetailView } from './ui/EquipmentDetailView';
 import { EquipmentModal } from './ui/EquipmentModal';
 import { InteractionHint } from './ui/InteractionHint';
+import { RadioModeHud } from './ui/RadioModeHud';
 import { StartMenu } from './ui/StartMenu';
 
 interface SharedPbrRegistry {
@@ -156,6 +159,7 @@ export interface SBSViewerAPI {
   getSceneConfig(): Readonly<SiteSceneConfig>;
   getRenderInfo(): {
     calls: number;
+    fps: number;
     triangles: number;
     geometries: number;
     textures: number;
@@ -340,7 +344,6 @@ function bootstrap(): void {
 
   const vertices = new Map<SiteTier, WorldVertexNode>();
   const allIndicators: BlinkingIndicator[] = [];
-  const allVtrAgents: VtrAgent[] = [];
   const stationsByTier = new Map<SiteTier, Map<EquipmentId, THREE.Group>>();
 
   // --- VÉRTICE BT (fundo-centro: Campo Aberto / Rodovia + SISPEN) ---
@@ -352,7 +355,7 @@ function bootstrap(): void {
   const btEnv = buildTerrainAndYard(pbr, 'BT', envPreset, false);
   btGroup.add(btEnv.group);
 
-  const btHighway = hasRuralHighway(envPreset) ? buildRuralHighway(pbr, envPreset) : null;
+  const btHighway = hasRuralHighway(envPreset) ? buildRuralHighway(pbr, envPreset, true) : null;
   if (btHighway) btGroup.add(btHighway.group);
 
   const btFacility = hasComandoRegional(envPreset)
@@ -363,13 +366,12 @@ function bootstrap(): void {
   const btStation = buildSBSStation(pbr, [localAim(btWorldVec, atWorldVec)], 'BT');
   btGroup.add(btStation.root);
 
-  const btTraffic = buildTrafficSystem(pbr, 'BT', envPreset, 'SISPEN', btOff);
+  const btTraffic = buildTrafficSystem(pbr, 'BT', 'SISPEN');
   btGroup.add(btTraffic.group);
 
   sceneManager.scene.add(btGroup);
   stationsByTier.set('BT', btStation.equipmentGroups);
   allIndicators.push(...btStation.indicators);
-  allVtrAgents.push(...btTraffic.getVtrAgents());
   vertices.set('BT', {
     tier: 'BT',
     rootGroup: btGroup,
@@ -402,13 +404,12 @@ function bootstrap(): void {
   const mtStation = buildSBSStation(pbr, [localAim(mtWorldVec, atWorldVec)], 'MT');
   mtGroup.add(mtStation.root);
 
-  const mtTraffic = buildTrafficSystem(pbr, 'MT', envPreset, 'CBMT', mtOff);
+  const mtTraffic = buildTrafficSystem(pbr, 'MT', 'CBMT');
   mtGroup.add(mtTraffic.group);
 
   sceneManager.scene.add(mtGroup);
   stationsByTier.set('MT', mtStation.equipmentGroups);
   allIndicators.push(...mtStation.indicators);
-  allVtrAgents.push(...mtTraffic.getVtrAgents());
   vertices.set('MT', {
     tier: 'MT',
     rootGroup: mtGroup,
@@ -446,13 +447,12 @@ function bootstrap(): void {
   );
   atGroup.add(atStation.root);
 
-  const atTraffic = buildTrafficSystem(pbr, 'AT', envPreset, 'PM_CR', atOff);
+  const atTraffic = buildTrafficSystem(pbr, 'AT', 'PM_CR');
   atGroup.add(atTraffic.group);
 
   sceneManager.scene.add(atGroup);
   stationsByTier.set('AT', atStation.equipmentGroups);
   allIndicators.push(...atStation.indicators);
-  allVtrAgents.push(...atTraffic.getVtrAgents());
   vertices.set('AT', {
     tier: 'AT',
     rootGroup: atGroup,
@@ -467,7 +467,9 @@ function bootstrap(): void {
   });
 
   // 4. Malha Urbana Contínua (MT <-> Centro <-> AT) + Rodovias Rurais ligando até a BT (100% assets existentes)
-  const cityInfill = buildCityConnectorInfill(pbr);
+  const cityInfill = buildCityConnectorInfill(pbr, btHighway !== null, btFacility !== null);
+  const allVtrAgents = cityInfill.vtrAgents;
+  const vtrById = new Map(allVtrAgents.map((agent) => [agent.id, agent]));
   chunkBaseGroup.add(cityInfill.group);
   sceneManager.scene.add(chunkBaseGroup);
 
@@ -557,9 +559,11 @@ function bootstrap(): void {
   const towerNodes: RFTowerNode[] = (['BT', 'MT', 'AT'] as const).map((t) => {
     const off = TIER_WORLD_OFFSETS[t];
     return {
+      tier: t,
       basePosition: new THREE.Vector3(off[0], off[1], off[2]),
       omniTopPosition: omniPos(off, 1),
-      coverageRadius: getActiveSiteConfig(t).rfCoverageRadius,
+      // A cobertura do cenário didático alcança o anel e permite troca entre ERBs.
+      coverageRadius: Math.max(getActiveSiteConfig(t).rfCoverageRadius, 242),
     };
   });
 
@@ -635,6 +639,7 @@ function bootstrap(): void {
 
   const setTopBarVisible = (visible: boolean): void => {
     isTopBarShown = visible;
+    radioHud.setVisible(visible);
     if (!topControlsBar) return;
     topBarTween?.kill();
     topControlsBar.classList.toggle('is-visible', visible);
@@ -726,6 +731,7 @@ function bootstrap(): void {
   };
 
   const focusVertex = (tier: SiteTier, immediateSnap = false, flyToHero = true): SiteSceneConfig => {
+    stopFollowing();
     const updated = setSceneConfig({ tier, force: DEFAULT_FORCE_BY_TIER[tier] });
     selectedTier = tier;
     sceneManager.focusShadowOn(TIER_WORLD_OFFSETS[tier]);
@@ -755,6 +761,7 @@ function bootstrap(): void {
 
   const selectEquipment = (id: EquipmentId, tier: SiteTier = getCurrentSiteTier()) => {
     if (!isStarted) return;
+    stopFollowing();
     if (tier !== getCurrentSiteTier()) {
       // Atualiza o foco da estação/sombra/pills caso o usuário clique diretamente em outra torre do triângulo
       focusVertex(tier, false, false);
@@ -805,13 +812,60 @@ function bootstrap(): void {
 
   const modal = new EquipmentModal(dismissSelection, openLearnMore);
 
+  const setRadioMode = (mode: RadioModeFilter): void => {
+    const followed = camCtrl.followedVtrId;
+    if (followed && vtrById.get(followed)?.radioMode !== mode) stopFollowingAndReturn();
+    const updated = setSceneConfig({ activeRadioMode: mode });
+    rfSignal.setMode(updated.activeRadioMode);
+    radioHud.setMode(updated.activeRadioMode);
+  };
+
+  const stopFollowing = (): boolean => {
+    if (!camCtrl.stopFollowing()) return false;
+    radioHud.setFollow(null);
+    return true;
+  };
+
+  const stopFollowingAndReturn = (): boolean => {
+    if (!stopFollowing()) return false;
+    focusVertex(getCurrentSiteTier());
+    camCtrl.protectStationReturn();
+    return true;
+  };
+
+  const selectVtr = (id: string): void => {
+    const agent = vtrById.get(id);
+    if (!agent || !isStarted || detailView.isOpen() || camCtrl.followedVtrId === id) return;
+    selectedId = null;
+    interaction.setSelected(null);
+    interactionHint.hideHoverTooltip();
+    interactionHint.hideInteriorHintIfActive();
+    interactionHint.markFirstInteraction();
+    modal.hide();
+    closeAllSheltersExcept();
+    stopFollowing();
+    setRadioMode(agent.radioMode);
+    camCtrl.followVtr(agent);
+    radioHud.setFollow(agent);
+  };
+
+  const radioHud = new RadioModeHud(allVtrAgents, {
+    onMode: setRadioMode,
+    onSelectVtr: selectVtr,
+    onStop: stopFollowingAndReturn,
+    getTower: (agent) => rfSignal.getConnectedTower(agent),
+  });
+
   const interaction = new InteractionManager(
     sceneManager.camera,
     sceneManager.renderer.domElement,
     stationsByTier,
+    allVtrAgents,
     {
       onSelect: selectEquipment,
       onDismiss: dismissSelection,
+      onSelectVtr: selectVtr,
+      onStopFollowing: stopFollowingAndReturn,
       isShelterOpen: (tier) => vertices.get(tier)?.station.shelter.isOpen() ?? false,
       onHoverChange: (hoveredId, hoveredTier, clientX, clientY) => {
         if (!isStarted || detailView.isOpen() || modal.isVisible()) {
@@ -837,18 +891,18 @@ function bootstrap(): void {
     const prev = getSceneConfig();
     const updated = setSceneConfig(next);
     rfSignal.setVisible(updated.showRFSignals);
-
     if (updated.tier !== prev.tier && !startTransitionTl) {
       focusVertex(updated.tier, false, true);
     } else {
       syncTopControls(updated);
     }
+    if (updated.activeRadioMode !== prev.activeRadioMode) setRadioMode(updated.activeRadioMode);
     return updated;
   };
 
   const switchTier = (tier: SiteTier): void => {
     if (startTransitionTl) return;
-    if (tier === getCurrentSiteTier()) return;
+    if (tier === getCurrentSiteTier() && !camCtrl.followedVtrId) return;
     focusVertex(tier, false, true);
   };
 
@@ -886,6 +940,7 @@ function bootstrap(): void {
   const returnToMenu = () => {
     if (!isStarted || startTransitionTl) return;
 
+    stopFollowing();
     detailRequestSeq++;
     isStarted = false;
     setTopBarVisible(false);
@@ -954,13 +1009,14 @@ function bootstrap(): void {
 
   // 8. Loop único de animação para os 3 mundos simultâneos (pausa automática em background)
   sceneManager.addFrameCallback((elapsed, delta) => {
-    camCtrl.update(elapsed);
-
     unifiedVegetation.update(elapsed);
+    cityInfill.update(elapsed, delta);
     btTraffic.update(elapsed, delta);
     mtTraffic.update(elapsed, delta);
     atTraffic.update(elapsed, delta);
     rfSignal.update(elapsed);
+    camCtrl.update(elapsed, delta);
+    radioHud.update(sceneManager.camera, elapsed);
 
     for (let i = 0; i < allIndicators.length; i++) {
       const ind = allIndicators[i];
@@ -986,6 +1042,7 @@ function bootstrap(): void {
     startTransitionTl?.kill();
     startMenu?.dispose();
     detailView.dispose();
+    radioHud.dispose();
     interaction.dispose();
     snapshotters.forEach((s) => s.dispose());
     snapshotters.clear();
@@ -1033,6 +1090,7 @@ function bootstrap(): void {
     getSceneConfig,
     getRenderInfo: () => ({
       calls: sceneManager.renderer.info.render.calls,
+      fps: sceneManager.getFps(),
       triangles: sceneManager.renderer.info.render.triangles,
       geometries: sceneManager.renderer.info.memory.geometries,
       textures: sceneManager.renderer.info.memory.textures,
@@ -1055,6 +1113,16 @@ function bootstrap(): void {
       isShelterOpen: (tier: SiteTier = getCurrentSiteTier()) =>
         vertices.get(tier)?.station.shelter.isOpen() ?? false,
       getConnectedVtrCount: () => rfSignal.getConnectedVtrCount(),
+      getFollowedVtrId: () => camCtrl.followedVtrId,
+      getCameraPose: () => ({
+        position: sceneManager.camera.position.toArray(),
+        target: camCtrl.controls.target.toArray(),
+      }),
+      getVtrAgents: (): readonly VtrAgent[] => allVtrAgents,
+      getConnectedTower: (id: string) => {
+        const agent = vtrById.get(id);
+        return agent && rfSignal.getConnectedTower(agent);
+      },
       getRenderInfo: () => window.SBSViewer?.getRenderInfo(),
       selectEquipment,
       openLearnMore: (id: EquipmentId) =>
