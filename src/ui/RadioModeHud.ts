@@ -98,8 +98,15 @@ export class RadioModeHud {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.radioMode = mode;
-      button.textContent = ({ ALL: 'Todos', TMO: 'TMO · Torre', DMO: 'DMO · Direto', REPEATER: 'Repeater · Repetidora', GATEWAY: 'Gateway · Ponte' })[mode];
-      if (mode !== 'ALL') button.style.setProperty('--radio-accent', color(mode));
+      button.classList.add('radio-mode-button');
+      if (mode !== 'ALL') {
+        button.style.setProperty('--radio-accent', color(mode));
+        const indicator = document.createElement('span');
+        indicator.className = 'radio-mode-indicator';
+        indicator.setAttribute('aria-hidden', 'true');
+        button.append(indicator);
+      }
+      button.append(document.createTextNode(({ ALL: 'Todos', TMO: 'TMO · Torre', DMO: 'DMO · Direto', REPEATER: 'Repeater · Repetidora', GATEWAY: 'Gateway · Ponte' })[mode]));
       button.addEventListener('click', () => actions.onMode(mode));
       this.modeButtons.set(mode, button);
       this.nav.append(button);
