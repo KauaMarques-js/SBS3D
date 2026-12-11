@@ -169,9 +169,9 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     name: 'ANTENA OMNI',
     subtitle: 'SINAL DE RÁDIO EM 360° — BAIXO TRÁFEGO',
     description:
-      'Envia e recebe o sinal de rádio em todas as direções ao redor da torre. É ela quem faz a conversa chegar até os rádios das viaturas e das equipes em campo.',
+      'Transmite e recebe o sinal de rádio das viaturas em todas as direções ao redor da torre.',
     detailedOverview:
-      'Instalada no ponto mais alto da torre para alcançar longe sem obstáculos, a Antena Omni funciona como a "voz e o ouvido" da estação. Na estação de Baixo Tráfego (BT), uma única antena faz tanto o envio quanto o recebimento das chamadas de rádio das viaturas em todas as direções (360°), protegida por um tubo resistente contra sol forte, chuva e vento.',
+      'Na estação de baixo tráfego (BT), uma antena cobre todas as direções. A capa de fibra de vidro protege a antena do tempo.',
     highlights: [
       'Espalha o sinal de rádio em círculo completo (360°) ao redor de toda a região.',
       'Fica no ponto mais alto da torre para o sinal passar por cima de árvores, morros e prédios.',
@@ -180,14 +180,14 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     technicalSpecs: [
       { label: 'Configuração BT', value: '1 Antena Omni TX/RX (380–430 MHz)' },
-      { label: 'Modelo Memorial', value: 'SCLLC356-HTBLDF (Teltronic / RISP)' },
+      { label: 'Modelo de referência', value: 'SCLLC356-HTBLDF (Teltronic / RISP)' },
       { label: 'Cobertura', value: 'Omnidirecional 360° no plano horizontal' },
       { label: 'Proteção contra Raios', value: 'Descarregador de gás (YSPNBN950706C0001)' },
       { label: 'Cabeamento BT', value: 'Cabo coaxial 1/2" (206008) + remendo 2 m' },
       { label: 'Posição na Torre', value: 'Topo da torre com suportes galvanizados' },
     ],
     integration:
-      'Fica no alto da torre (06) e desce por um cabo blindado até o Rádio da estação (03), levando e trazendo a voz das equipes.',
+      'Um cabo liga a antena no alto da torre (06) ao rádio da estação (03).',
     connectedTo: ['06', '03'],
     snapshotAngles: [
       {
@@ -206,7 +206,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       },
       {
         key: 'detail',
-        label: 'Perspectiva 3/4',
+        label: 'Vista em ângulo',
         caption: 'Detalhe do afastamento da estrutura e da saída vedada do cabo de sinal.',
         direction: [0.72, 0.34, 0.72],
         distanceFactor: 2.25,
@@ -227,11 +227,11 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     name: 'RACK INTERNO',
     subtitle: 'ENERGIA, REDE E BATERIAS — DENTRO DO GABINETE',
     description:
-      'É o painel interno que mantém a estação ligada, protegida e conectada à central. Se faltar luz na rua, o nobreak e as baterias seguram tudo funcionando sem cortes.',
+      'Reúne a proteção elétrica, o roteador e a alimentação de reserva da estação. Em caso de queda de energia, o nobreak passa a usar as baterias.',
     detailedOverview:
-      'Dentro do gabinete compacto da estação de Baixo Tráfego (BT), o Rack Interno organiza os equipamentos que garantem energia limpa e comunicação estável. Ele protege a estação contra quedas e picos de energia, conecta a torre à rede do sistema por meio do roteador e mantém duas baterias prontas para assumir instantaneamente se acabar a energia da rua.',
+      'O rack organiza os aparelhos dentro do armário. O roteador liga a estação à rede, e o nobreak usa as duas baterias assim que falta energia.',
     highlights: [
-      'Nobreak externo de 1 kVA que impede qualquer queda ou reinício quando falta energia.',
+      'O nobreak de 1 kVA usa as baterias durante uma queda de energia.',
       'Duas baterias estacionárias de 12V 100Ah que mantêm a estação no ar durante apagões.',
       'Roteador interno que liga a estação à rede estadual de comunicação.',
       'Transformador e disjuntores dedicados para proteger os equipamentos contra surtos.',
@@ -247,10 +247,10 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     subItems: [
       { title: 'PROTEÇÃO DE ENERGIA', text: 'Disjuntores e transformador que evitam danos por queda ou pico de luz.' },
       { title: 'CONEXÃO DE REDE', text: 'Roteador que leva o sinal da estação até a central de comando.' },
-      { title: 'NOBREAK E BATERIAS', text: 'Mantém a estação funcionando na hora, sem interrupção, quando falta luz.' },
+      { title: 'NOBREAK E BATERIAS', text: 'Mantém a estação funcionando na hora, sem interrupção, durante uma queda de energia.' },
     ],
     integration:
-      'Fica protegido dentro do Gabinete Outdoor (04), alimentando o Rádio da estação (03) e recebendo os dados do Rádio Enlace (05).',
+      'O rack fica dentro do Gabinete Outdoor (04). Alimenta o rádio (03) e recebe os dados da ligação entre torres (05).',
     connectedTo: ['04', '03', '05'],
     snapshotAngles: [
       {
@@ -269,7 +269,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       },
       {
         key: 'detail',
-        label: 'Perspectiva 3/4',
+        label: 'Vista em ângulo',
         caption: 'Detalhe das conexões de energia, disjuntores e baterias de emergência.',
         direction: [-0.58, 0.24, 0.82],
         distanceFactor: 2.3,
@@ -286,13 +286,13 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
   {
     id: '03',
     index: 2,
-    shortName: 'Rádio / ERB BT',
-    name: 'RÁDIO / ERB BT (MBS)',
-    subtitle: 'APARELHO DE RÁDIO DA TORRE — BAIXO TRÁFEGO',
+    shortName: 'Rádio da estação BT',
+    name: 'RÁDIO DA ESTAÇÃO BT (MBS)',
+    subtitle: 'RÁDIO DA ESTAÇÃO DE BAIXO TRÁFEGO',
     description:
-      'É o "cérebro do rádio" nesta estação. Ele recebe a voz de uma viatura, trata o sinal e envia de volta para que toda a equipe na região consiga se falar com clareza.',
+      'Processa as chamadas das equipes e usa a antena da torre para transmitir e receber o sinal.',
     detailedOverview:
-      'Na estação de Baixo Tráfego (BT), o rádio Teltronic MBS fica preso diretamente na própria torre, em uma caixa selada feita para aguentar sol e chuva sem precisar de ar-condicionado. Ele trabalha com 1 canal principal (portadora), suficiente para atender até 3 conversas de voz ao mesmo tempo mais 1 canal de controle — ideal para rodovias, unidades rurais e regiões com menor volume de chamadas.',
+      'O rádio Teltronic MBS fica preso à torre em uma caixa para uso ao ar livre. Atende até três conversas ao mesmo tempo e usa um canal separado para controlar as chamadas.',
     highlights: [
       'Permite até 3 conversas de voz simultâneas mais 1 canal exclusivo de controle.',
       'Montado do lado de fora da torre em caixa blindada contra chuva e poeira (IP66).',
@@ -300,15 +300,15 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       'Funciona 24 horas por dia com baixo consumo de energia.',
     ],
     technicalSpecs: [
-      { label: 'Modelo Memorial', value: 'MBS Teltronic TETRA (D148P01O01O17L)' },
+      { label: 'Modelo de referência', value: 'MBS Teltronic TETRA (D148P01O01O17L)' },
       { label: 'Capacidade', value: '1 portadora (3 canais de voz + 1 controle)' },
       { label: 'Potência de Saída', value: '10 W (faixa 380–400 MHz)' },
-      { label: 'Proteção Climática', value: 'IP66 — operação outdoor sem ar-condicionado' },
+      { label: 'Proteção Climática', value: 'IP66 — uso ao ar livre sem ar-condicionado' },
       { label: 'Montagem BT', value: 'Fixado na torre (06), abaixo do Enlace (05)' },
       { label: 'Operação', value: 'Contínua 24/7 com resfriamento passivo' },
     ],
     integration:
-      'Preso na lateral da torre (06), recebe energia e rede do Gabinete Outdoor (04) e manda o sinal direto para a Antena Omni (01) no topo.',
+      'Recebe energia e rede do gabinete (04) e se liga à Antena Omni (01).',
     connectedTo: ['02', '04', '01'],
     snapshotAngles: [
       {
@@ -321,13 +321,13 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       {
         key: 'side',
         label: 'Vista Lateral',
-        caption: 'Aletas laterais que dissipam o calor naturalmente, dispensando ar-condicionado.',
+        caption: 'As peças laterais ajudam a liberar o calor sem ar-condicionado.',
         direction: [1.0, 0.06, 0.14],
         distanceFactor: 2.35,
       },
       {
         key: 'detail',
-        label: 'Perspectiva 3/4',
+        label: 'Vista em ângulo',
         caption: 'Vista geral da caixa selada e das entradas vedadas de cabos na parte inferior.',
         direction: [0.66, 0.22, 0.78],
         distanceFactor: 2.3,
@@ -348,9 +348,9 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     name: 'GABINETE OUTDOOR',
     subtitle: 'ARMÁRIO DE PROTEÇÃO — BAIXO TRÁFEGO',
     description:
-      'É o armário metálico trancado que protege o nobreak, as baterias e o roteador contra chuva, poeira, calor e acesso não autorizado. Com a porta aberta, clique no Rack Interno (02) para ver dentro.',
+      'Protege o nobreak, as baterias e o roteador da chuva, da poeira e do acesso indevido.',
     detailedOverview:
-      'Como a estação de Baixo Tráfego (BT) é mais enxuta, não precisa de um container gigante: tudo cabe neste armário industrial compacto fixado em uma plataforma elevada na torre. Ele possui borracha de vedação, fechadura reforçada e entradas de ar protegidas contra chuva, mantendo os equipamentos seguros mesmo em áreas isoladas.',
+      'O armário compacto da estação de baixo tráfego (BT) fica numa plataforma da torre. A vedação protege contra chuva, e as entradas protegidas de ar ajudam a controlar o calor.',
     highlights: [
       'Armário compacto e trancado, feito sob medida para estações de Baixo Tráfego.',
       'Protege os equipamentos contra chuva, poeira, insetos e vandalismo.',
@@ -366,7 +366,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       { label: 'Conteúdo Interno', value: 'Rack Interno (02): UPS 1 kVA, baterias e roteador' },
     ],
     integration:
-      'Preso na plataforma lateral da torre (06), guarda o Rack Interno (02) e envia energia e dados pelos cabos até o Rádio (03).',
+      'Guarda o Rack Interno (02). Pelos cabos passam a energia e os dados que chegam ao rádio (03).',
     connectedTo: ['02', '03', '06'],
     snapshotAngles: [
       {
@@ -385,8 +385,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       },
       {
         key: 'detail',
-        label: 'Perspectiva 3/4',
-        caption: 'Visão externa completa com pingadeira contra chuva e porta articulada.',
+        label: 'Vista em ângulo',
+        caption: 'Vista da porta e da proteção contra chuva.',
         direction: [-0.68, 0.26, 0.78],
         distanceFactor: 2.35,
       },
@@ -406,12 +406,12 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     name: 'RÁDIO ENLACE',
     subtitle: 'PONTE DE SINAL ENTRE UMA TORRE E OUTRA',
     description:
-      'Cria uma "ponte invisível pelo ar" que liga esta torre a outra torre distante. Assim, as mensagens e chamadas viajam de uma cidade ou região para outra mesmo onde não existe cabo de fibra.',
+      'Estabelece uma ligação de rádio entre duas torres. O enlace transporta chamadas e dados da rede.',
     detailedOverview:
-      'Diferente da Antena Omni (que fala com as viaturas em volta), o Rádio Enlace usa uma antena parabólica apontada com precisão para outra torre no horizonte. É ele quem conecta esta estação ao restante da rede de segurança pública, garantindo que uma viatura em uma rodovia consiga falar com o comando central a dezenas de quilômetros de distância.',
+      'A antena parabólica aponta para outra torre, ao contrário da antena que atende às viaturas ao redor. Essa ligação ajuda a levar as chamadas até a central.',
     highlights: [
       'Liga uma torre diretamente à outra pelo ar, sem depender de cabos enterrados na estrada.',
-      'Funciona em longas distâncias com sinal focado e estável, mesmo sob chuva.',
+      'A parabólica concentra o sinal na direção da outra torre.',
       'Inclui sincronizador GPS (cnPulse) para evitar interferências entre torres vizinhas.',
       'Protegido por supressor de surto contra descargas elétricas e raios.',
     ],
@@ -421,10 +421,10 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       { label: 'Sincronismo GPS', value: 'cnPulse (YCBMC000000L066B)' },
       { label: 'Proteção de Surto', value: 'Supressor Gigabit (YCBMC000000L033A)' },
       { label: 'Alimentação', value: 'Injetor PoE dedicado (YCBMC000065L002C)' },
-      { label: 'Função na Rede', value: 'Interligação ponto a ponto entre torres' },
+      { label: 'Função na Rede', value: 'Ligação direta entre duas torres' },
     ],
     integration:
-      'Preso no terço superior da torre (06) e apontado para a torre vizinha; envia os dados direto para o equipamento de rede dentro do Rack Interno (02).',
+      'A parabólica fica na torre (06) e se liga ao equipamento de rede do rack (02).',
     connectedTo: ['06', '02'],
     snapshotAngles: [
       {
@@ -462,11 +462,11 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     index: 5,
     shortName: 'Torre de Transmissão',
     name: 'TORRE DE TRANSMISSÃO',
-    subtitle: 'ESTRUTURA QUE ELEVA AS ANTENAS PARA LONGE',
+    subtitle: 'ESTRUTURA QUE SUSTENTA AS ANTENAS',
     description:
-      'Sustenta as antenas bem alto para que o sinal de rádio passe por cima de árvores, morros e prédios, alcançando viaturas a grandes distâncias.',
+      'Sustenta as antenas acima de árvores e prédios para ajudar o sinal a chegar mais longe.',
     detailedOverview:
-      'Quanto mais alta a antena, mais longe o rádio alcança. A Torre de Transmissão é uma estrutura de aço firme e resistente ao vento, pintada em branco e vermelho/laranja com luz no topo para alertar aeronaves. Ela também leva os cabos de forma organizada até o alto, oferece escada segura para manutenção e tem para-raios no topo para proteger toda a estação durante tempestades.',
+      'A estrutura de aço tem escada e plataformas para manutenção. A pintura e a luz ajudam a sinalizar a torre para aeronaves, e o para-raios ajuda a proteger a estação.',
     highlights: [
       'Eleva as antenas acima de obstáculos para aumentar muito a área de cobertura.',
       'Pintura alternada e luz de aviso no topo para segurança aérea (balizamento).',
@@ -475,14 +475,14 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     ],
     technicalSpecs: [
       { label: 'Tipo Estrutural', value: 'Torre autoportante treliçada de 4 faces' },
-      { label: 'Sinalização Aérea', value: 'Módulos laranja/branco + balizador LED' },
+      { label: 'Sinalização Aérea', value: 'Módulos laranja/branco + luz de aviso para aeronaves' },
       { label: 'Cabos na Torre (BT)', value: 'Cabo coaxial 1/2" (206008) + kit aterramento' },
       { label: 'Proteção contra Raios', value: 'Para-raios no topo + descarregador de gás' },
       { label: 'Acesso Técnico', value: 'Escada marinheiro com gaiola e plataformas' },
       { label: 'Fundação', value: 'Base de concreto armado com chumbadores' },
     ],
     integration:
-      'Sustenta a Antena Omni (01), o Rádio Enlace (05), o Rádio da estação (03) e o Gabinete (04), guiando todos os cabos com segurança.',
+      'Sustenta a Antena Omni (01), o Rádio Enlace (05), o rádio da estação (03) e o gabinete (04).',
     connectedTo: ['01', '05', '04'],
     snapshotAngles: [
       {
@@ -501,7 +501,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       },
       {
         key: 'detail',
-        label: 'Perspectiva 3/4',
+        label: 'Vista em ângulo',
         caption: 'Estrutura treliçada em aço ancorada sobre a base de concreto.',
         direction: [0.7, 0.36, 0.72],
         distanceFactor: 2.25,
@@ -522,17 +522,17 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
     name: 'CAIXA DE BATERIAS (6× 12V)',
     subtitle: 'RESERVA DE ENERGIA PARA QUEDAS DE LUZ — MT / AT',
     description:
-      'Guarda 6 baterias grandes que mantêm toda a estação — incluindo os rádios e o ar-condicionado — funcionando por várias horas mesmo quando acaba a energia elétrica na rua.',
+      'Abriga seis baterias que fornecem energia de reserva durante uma interrupção no fornecimento elétrico.',
     detailedOverview:
-      'Em bairros e centros urbanos, a comunicação das forças de segurança não pode parar nem por um segundo durante um apagão. Por isso, esta caixa metálica externa fica ao lado do Gabinete 41U na mesma base de concreto e abriga 6 baterias estacionárias de alta capacidade. Quando a luz da rua cai, elas entram em ação automaticamente sem interromper nenhuma chamada.',
+      'As baterias entram em ação quando a rede elétrica falha. A autonomia depende do consumo dos equipamentos.',
     highlights: [
       'Abriga 6 baterias estacionárias de alta capacidade (12V / 180Ah cada).',
-      'Mantém rádios, rede e até o ar-condicionado ligados quando falta luz na rua.',
+      'Mantém rádios, rede e até o ar-condicionado ligados durante uma queda de energia na rua.',
       'Caixa metálica externa resistente à chuva e ao calor, com porta trancada por cadeado.',
       'Ligada por baixo, por cabo protegido, diretamente ao sistema de energia do gabinete ao lado.',
     ],
     technicalSpecs: [
-      { label: 'Modelo Memorial', value: 'Caixa de Intempérie (276879) — ERB-MT/SBS' },
+      { label: 'Modelo de referência', value: 'Caixa de Intempérie (276879) — estação MT' },
       { label: 'Banco de Baterias', value: '6× 12 VDC — 180 Ah (YNRD12NDT180 / 60 kg)' },
       { label: 'Dimensões da Caixa', value: '1.000 × 603,5 × 700 mm' },
       { label: 'Instalação', value: 'Base de concreto ao lado do Gabinete 41U (04)' },
@@ -540,7 +540,7 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       { label: 'Faixa Térmica', value: '−40 °C a +50 °C com fecho para cadeado' },
     ],
     integration:
-      'Fica ao lado do Gabinete 41U (04) e manda energia de emergência em 24V direto para o sistema de alimentação dentro do Rack 19" (02).',
+      'A caixa fica ao lado do gabinete (04) e fornece energia de reserva ao rack (02).',
     connectedTo: ['04', '02'],
     snapshotAngles: [
       {
@@ -559,8 +559,8 @@ export const SBS_EQUIPMENT: readonly EquipmentSpec[] = [
       },
       {
         key: 'detail',
-        label: 'Perspectiva 3/4',
-        caption: 'Detalhe das duas fileiras de baterias estacionárias conectadas em série/paralelo.',
+        label: 'Vista em ângulo',
+        caption: 'Duas fileiras de baterias ligadas entre si.',
         direction: [0.64, 0.36, 0.78],
         distanceFactor: 2.25,
       },
@@ -602,25 +602,25 @@ export function getEquipmentById(
         name: '4 ANTENAS OMNI — ALTO TRÁFEGO',
         subtitle: 'COBERTURA REFORÇADA 360° — EXPANSÃO URBANA',
         description:
-          'Conjunto ampliado com 4 antenas no topo da torre para dar conta de muitas viaturas falando ao mesmo tempo em áreas centrais cheias de prédios.',
+          'Quatro antenas ajudam a torre a enviar e receber chamadas em todas as direções na estação de alto tráfego.',
         detailedOverview:
-          'No cenário de Alto Tráfego (AT — expansão conceitual da estação MT para grandes centros urbanos), a torre usa 4 antenas omnidirecionais no topo. Ter várias antenas trabalhando juntas ajuda a "ouvir" rádios portáteis e viaturas mesmo entre prédios altos, ruas movimentadas e dezenas de chamadas simultâneas.',
+          'O cenário AT mostra uma expansão da estação para locais com maior demanda de chamadas. O conjunto usa quatro antenas no alto da torre.',
         highlights: [
           '4 antenas no topo da torre para reforçar o sinal em regiões densas com muitos prédios.',
           'Recepção múltipla que melhora a clareza da voz mesmo quando a viatura está longe ou entre edifícios.',
-          'Cobertura completa em 360° preparada para alta demanda de chamadas ao mesmo tempo.',
+          'As antenas cobrem a região em todas as direções.',
           'Protegidas contra raios com descarregadores de gás e cabos coaxiais grossos de baixa perda.',
         ],
         technicalSpecs: [
-          { label: 'Configuração AT', value: '4 Antenas Omni 360° (expansão da ERB-MT)' },
-          { label: 'Nota de Projeto', value: 'Cenário AT é expansão conceitual (Memorial define BT e MT)' },
+          { label: 'Configuração AT', value: '4 Antenas Omni 360° (expansão da estação MT)' },
+          { label: 'Nota de Projeto', value: 'AT é um exemplo de expansão dos cenários BT e MT' },
           { label: 'Modelo Base', value: 'SCLLC356-HTBLDF (380–430 MHz)' },
           { label: 'Proteção contra Raios', value: 'Descarregadores de gás (YSPNBN950706C0001)' },
           { label: 'Cabeamento', value: 'Cabos coaxiais 7/8" (266007) + remendo 2 m (208929)' },
           { label: 'Posição na Torre', value: 'Topo da torre com 4 braços afastadores' },
         ],
         integration:
-          'Ficam no topo da torre (06) e descem por cabos blindados de baixa perda até o Combinador/Multiacoplador do Rack 19" (02) e o Rádio BSR TETRA (03).',
+          'Os cabos ligam as antenas ao rack (02) e ao rádio (03).',
         camera: offsetCameraPose(found.camera, tier),
       };
     }
@@ -631,9 +631,9 @@ export function getEquipmentById(
       name: '3 ANTENAS OMNI (1 ENVIO + 2 RECEPÇÃO)',
       subtitle: 'SINAL REFORÇADO 360° — MÉDIO TRÁFEGO',
       description:
-        'Conjunto com 3 antenas no topo da torre: 1 envia a voz para as viaturas e 2 "ouvem" ao mesmo tempo para captar melhor quem está longe ou atrás de construções.',
+        'Uma antena transmite e duas recebem. A recepção por duas antenas ajuda a manter a qualidade das chamadas quando o sinal chega fraco.',
       detailedOverview:
-        'Na estação de Médio Tráfego (ERB-MT / SBS do Memorial RISP), a torre usa 3 antenas omnidirecionais trabalhando em equipe: uma transmite o sinal para a região e duas recebem o sinal das viaturas (chamado de diversidade de recepção). Na prática, isso evita chiados e cortes de voz quando policiais ou bombeiros falam de áreas mais distantes ou cercadas por casas e prédios.',
+        'Na estação de médio tráfego (MT), o rádio recebe a mesma chamada por duas antenas. Isso ajuda a reduzir falhas de áudio perto de construções.',
       highlights: [
         '1 antena dedicada para enviar o sinal e 2 antenas para ouvir melhor as viaturas.',
         'Reduz falhas e chiados quando a equipe está longe ou atrás de obstáculos.',
@@ -642,14 +642,14 @@ export function getEquipmentById(
       ],
       technicalSpecs: [
         { label: 'Configuração MT', value: '3 Antenas Omni (1 TX + 2 RX com diversidade)' },
-        { label: 'Modelo Memorial', value: 'SCLLC356-HTBLDF (380–430 MHz)' },
+        { label: 'Modelo de referência', value: 'SCLLC356-HTBLDF (380–430 MHz)' },
         { label: 'Proteção contra Raios', value: '3× Descarregador de gás (YSPNBN950706C0001)' },
         { label: 'Cabeamento MT', value: 'Cabos coaxiais 7/8" (266007) + remendo 2 m (208929)' },
         { label: 'Aterramento', value: 'Kits de aterramento coaxial (206107 / 206108)' },
         { label: 'Posição na Torre', value: 'Topo da torre com suportes galvanizados' },
       ],
       integration:
-        'Ficam no topo da torre (06) e descem por cabos grossos blindados até o Combinador/Multiacoplador do Rack 19" (02) e o Rádio BSR TETRA (03).',
+        'Os cabos ligam as antenas ao rack (02) e ao rádio (03).',
       camera: offsetCameraPose(found.camera, tier),
     };
   }
@@ -661,21 +661,21 @@ export function getEquipmentById(
       name: 'RACK INTERNO 19" (ENERGIA, REDE E CONTINGÊNCIA)',
       subtitle: 'CENTRAL DE CONTROLE — DENTRO DO GABINETE 41U',
       description:
-        'É o "painel de comando" interno da estação. Ele distribui energia com segurança, liga a torre à rede, acerta o relógio por GPS e mantém as equipes falando localmente mesmo se a conexão com a central cair.',
+        'Distribui energia e conecta o rádio à rede. Ajuda a manter a comunicação local se a conexão com a central cair.',
       detailedOverview:
-        'Dentro do Gabinete 41U das estações de Médio e Alto Tráfego (padrão ERB-MT / SBS do Memorial RISP), o Rack 19" reúne todos os equipamentos que mantêm o rádio funcionando sem falhas: sistema de energia 24V com inversores para sustentar até o ar-condicionado na falta de luz, placa de sincronismo por GPS, controle de contingência local (LSC/ASC), divisor de sinais das antenas e sensores que avisam a central sobre temperatura ou qualquer defeito.',
+        'O Rack 19" reúne fontes de energia, aparelhos de rede e sensores. O GPS ajusta o relógio da estação, e as baterias fornecem energia de reserva.',
       highlights: [
         'Sistema de energia 24V com inversores que mantêm tudo — até o ar-condicionado — ligado sem luz na rua.',
-        'Modo contingência (LSC/ASC): se cair o link com a central, as viaturas da região continuam se falando.',
-        'Sincronismo por GPS (MSYNC) que mantém todos os rádios afinados no mesmo tempo.',
-        'Sensores inteligentes (PTS e IO-PLC) que vigiam temperatura, energia e saúde das antenas 24h.',
+        'Se a ligação com a central cair, o rádio pode manter as conversas locais.',
+        'O GPS sincroniza o horário dos equipamentos.',
+        'Os sensores acompanham a temperatura, a energia e o funcionamento das antenas.',
       ],
       technicalSpecs: [
         { label: 'Energia Principal', value: 'PSI AC 3000 EM (24 VDC) + Autotrafo 1500 VA' },
         { label: 'Inversores 24V', value: '3500 W (D000805 p/ AC) + 400 W (YMWL-TS-400-224B)' },
         { label: 'Rede & Sincronismo', value: 'Rack/Switch MNI + SNI + Router 750GR3 + MSYNC (PE485009)' },
         { label: 'Modo Contingência', value: 'LSC SG (D484326) / ASC SG (D484726) — operação local' },
-        { label: 'Divisão de RF', value: 'Combinador 2 canais (CBLCP00263) + Multiacoplador (CBLCP11206)' },
+        { label: 'Divisão do sinal de rádio', value: 'Combinador 2 canais (CBLCP00263) + Multiacoplador (CBLCP11206)' },
         { label: 'Monitoramento', value: 'Sensores PTS (D481014) + módulo IO-PLC (D480026)' },
       ],
       subItems: [
@@ -685,10 +685,10 @@ export function getEquipmentById(
         },
         {
           title: 'REDE E RELÓGIO GPS',
-          text: 'Conecta a estação à central (MNI e roteador) e sincroniza o sinal por satélite (MSYNC).',
+          text: 'Conecta a estação à central e sincroniza o horário dos rádios pelo GPS.',
         },
         {
-          title: 'MODO DE EMERGÊNCIA (CONTINGÊNCIA)',
+          title: 'COMUNICAÇÃO EM EMERGÊNCIAS',
           text: 'Mesmo se a ligação com a central cair, mantém as viaturas do bairro falando entre si.',
         },
         {
@@ -697,7 +697,7 @@ export function getEquipmentById(
         },
       ],
       integration:
-        'Fica dentro do Gabinete 41U (04), recebe energia de reserva da Caixa de Baterias (07) e trabalha junto com o Rádio BSR TETRA (03) e o Rádio Enlace (05).',
+        'Fica no gabinete (04), recebe energia da Caixa de Baterias (07) e trabalha com o rádio (03) e a ligação entre torres (05).',
       connectedTo: ['04', '03', '07', '05'],
       camera: offsetCameraPose(
         {
@@ -718,17 +718,17 @@ export function getEquipmentById(
       name: isAT ? 'RÁDIO BSR TETRA — ALTO TRÁFEGO' : 'RÁDIO BSR TETRA — MÉDIO TRÁFEGO',
       subtitle: 'APARELHO PRINCIPAL DE RÁDIO — DENTRO DO GABINETE 41U',
       description:
-        'É o "coração do rádio" nas estações urbanas. Mais potente que o modelo rural, permite até 7 conversas de voz ao mesmo tempo com alta qualidade e segurança criptografada.',
+        'Cuida das chamadas de rádio nas estações urbanas e atende até sete conversas de voz ao mesmo tempo.',
       detailedOverview:
-        'Nas estações de Médio e Alto Tráfego (padrão ERB-MT / SBS do Memorial RISP), o rádio principal é o BSR TETRA da Teltronic, instalado dentro do Gabinete 41U climatizado. Com 40W de potência e 2 portadoras de rádio, ele suporta até 7 conversas simultâneas de voz mais 1 canal de controle — atendendo com folga múltiplas viaturas e equipes em ocorrência ao mesmo tempo.',
+        'O Rádio BSR TETRA fica no armário com ar-condicionado. Também usa um canal separado para organizar as chamadas.',
       highlights: [
         'Suporta até 7 conversas de voz simultâneas mais 1 canal de controle (mais que o dobro do BT).',
-        'Potência 4 vezes maior (40 W) para penetrar melhor em áreas urbanas com construções.',
+        'O rádio urbano tem potência de 40 W por portadora.',
         'Fica protegido dentro do gabinete com ar-condicionado para trabalhar 24h sem superaquecer.',
         'Construção em módulos encaixáveis: se uma peça falhar, a troca é rápida.',
       ],
       technicalSpecs: [
-        { label: 'Modelo Memorial', value: 'BSR TETRA Teltronic NEBULA (D138P01 — 3U)' },
+        { label: 'Modelo de referência', value: 'BSR TETRA Teltronic NEBULA (D138P01 — 3U)' },
         { label: 'Capacidade', value: '2 portadoras (7 canais de voz + 1 controle)' },
         { label: 'Potência de Saída', value: '40 W por portadora (380–400 MHz)' },
         { label: 'Módulos Internos', value: 'RPS, RPA, RTX, RRX e RCPU em bastidor 19"' },
@@ -736,7 +736,7 @@ export function getEquipmentById(
         { label: 'Instalação', value: 'Interior climatizado do Gabinete 41U (04)' },
       ],
       integration:
-        'Instalado dentro do Gabinete 41U (04), recebe energia e rede do Rack 19" (02) e envia o sinal pelas antenas Omni (01) no topo da torre.',
+        'Recebe energia e rede do rack (02) e envia e recebe conversas pelas antenas (01).',
       connectedTo: ['02', '04', '01'],
       opensShelter: true,
       camera: offsetCameraPose(
@@ -756,11 +756,11 @@ export function getEquipmentById(
       ...found,
       shortName: 'Gabinete 41U + Ar',
       name: isAT ? 'GABINETE 41U CLIMATIZADO (AT)' : 'GABINETE 41U CLIMATIZADO (MT)',
-      subtitle: 'ARMÁRIO BLINDADO COM AR-CONDICIONADO — MT / AT',
+      subtitle: 'ARMÁRIO COM AR-CONDICIONADO — MT / AT',
       description:
-        'Armário grande, vedado e com ar-condicionado na própria porta para proteger todos os equipamentos de rádio do calor, da chuva e da poeira. Com a porta aberta, clique no Rack (02), no Rádio (03) ou na Caixa de Baterias (07).',
+        'Abriga o rádio e o rack. O ar-condicionado na porta controla a temperatura interna.',
       detailedOverview:
-        'Como as estações urbanas (MT e AT) têm equipamentos mais potentes que geram mais calor, elas usam um Gabinete de Intempérie 41U montado sobre uma base de concreto ao pé da torre. Ele traz um ar-condicionado industrial STULZ embutido direto na porta frontal, fechadura reforçada de 3 pontos e vedação total contra água e poeira (IP65), mantendo a temperatura ideal 24 horas por dia.',
+        'O gabinete dos cenários MT e AT fica ao pé da torre e protege os aparelhos do tempo. Abra a porta para ver o rack (02) e o rádio (03).',
       highlights: [
         'Ar-condicionado industrial (STULZ) integrado na porta para evitar superaquecimento.',
         'Estrutura vedada contra chuva forte e poeira (IP65) com fechadura de 3 pontos.',
@@ -768,7 +768,7 @@ export function getEquipmentById(
         'Abra a porta para explorar por dentro o Rack 19" (02) e o Rádio BSR TETRA (03).',
       ],
       technicalSpecs: [
-        { label: 'Modelo Memorial', value: 'Gabinete de Intempérie 41U 19" (D480001)' },
+        { label: 'Modelo de referência', value: 'Gabinete de Intempérie 41U 19" (D480001)' },
         { label: 'Climatização', value: 'Ar-condicionado STULZ (CVO20002208000) na porta' },
         { label: 'Proteção Física', value: 'IP65, cor cinza RAL 7047, fecho 3 pontos' },
         { label: 'Base Civil', value: 'Betonilha de concreto ao pé da torre (06)' },
@@ -776,7 +776,7 @@ export function getEquipmentById(
         { label: 'Autonomia Externa', value: 'Integrado à Caixa de Baterias 6× 12V (07)' },
       ],
       integration:
-        'Fica na base de concreto ao lado da torre (06) e da Caixa de Baterias (07); guarda o Rack 19" (02) e o Rádio BSR TETRA (03) sob clima controlado.',
+        'O gabinete guarda o rack (02) e o rádio (03). A caixa de baterias (07) fica ao lado.',
       connectedTo: ['02', '03', '07', '06'],
       camera: offsetCameraPose(
         {
@@ -810,15 +810,15 @@ export function getEquipmentById(
       ...found,
       shortName: 'Duplo Rádio Enlace',
       name: 'DUPLO RÁDIO ENLACE',
-      subtitle: 'DUAS PONTES DE SINAL ENTRE TORRES — REDUNDÂNCIA',
+      subtitle: 'DUAS LIGAÇÕES ENTRE TORRES',
       description:
-        'Usa duas antenas parabólicas apontadas para torres diferentes. Se uma rota tiver qualquer problema, a outra mantém a estação conectada à rede sem parar.',
+        'Liga a torre a duas outras estações. Se uma ligação falhar, a outra oferece um caminho alternativo.',
       detailedOverview:
-        'No centro urbano de Alto Tráfego (AT), perder a ligação com a rede não é uma opção. Por isso, a torre conta com dois enlaces de rádio independentes apontados para outras torres do sistema (como BT e MT), criando um anel de comunicação: se um caminho falhar, o tráfego continua fluindo pelo outro automaticamente.',
+        'Na estação de alto tráfego (AT), duas parabólicas apontam para torres diferentes, BT e MT. Cada ligação leva chamadas e dados pela rede.',
       highlights: [
-        'Duas pontes invisíveis de alta velocidade ligando esta torre a outras duas estações.',
-        'Garante continuidade: se um caminho falhar, o segundo mantém a cidade conectada.',
-        'Usa sincronismo GPS (cnPulse) e protetores contra surtos elétricos nas duas antenas.',
+        'Duas parabólicas ligam a estação a outras torres.',
+        'A segunda ligação serve de alternativa se a primeira falhar.',
+        'O GPS sincroniza os relógios dos rádios. As duas antenas têm proteção elétrica.',
         'Ideal para grandes centros com dezenas de viaturas operando simultaneamente.',
       ],
       technicalSpecs: [
@@ -846,14 +846,14 @@ export function getEquipmentById(
       ...found,
       technicalSpecs: [
         { label: 'Tipo Estrutural', value: 'Torre autoportante treliçada de 4 faces' },
-        { label: 'Sinalização Aérea', value: 'Módulos laranja/branco + balizador LED' },
+        { label: 'Sinalização Aérea', value: 'Módulos laranja/branco + luz de aviso para aeronaves' },
         { label: 'Cabos na Torre (MT/AT)', value: 'Cabos coaxiais 7/8" (266007) + kit aterramento' },
         { label: 'Proteção contra Raios', value: 'Para-raios no topo + descarregadores de gás' },
         { label: 'Acesso Técnico', value: 'Escada marinheiro com gaiola e plataformas' },
-        { label: 'Fundação', value: 'Base de concreto armado + betonilha dos gabinetes' },
+        { label: 'Fundação', value: 'Base de concreto armado + base dos gabinetes' },
       ],
       integration:
-        'Sustenta as Antenas Omni (01) e o Rádio Enlace (05) no alto, guiando os cabos grossos blindados até o Gabinete 41U (04) na base.',
+        'A torre sustenta as antenas (01 e 05). Os cabos descem até o gabinete (04).',
       camera: offsetCameraPose(found.camera, tier),
     };
   }

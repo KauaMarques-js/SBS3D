@@ -61,7 +61,7 @@ export const SECURITY_FORCE_META: Record<SecurityForce, SecurityForceMeta> = {
   PM_CR: {
     id: 'PM_CR',
     shortBadge: 'PMMT',
-    label: 'PMMT',
+    label: 'Polícia Militar',
     vehicleLabel: 'POLÍCIA',
     accentHex: '#2563eb',
   },
@@ -189,7 +189,7 @@ export interface SiteTierConfig {
 export const SITE_TIER_CONFIGS: Record<SiteTier, SiteTierConfig> = {
   BT: {
     tier: 'BT',
-    label: 'ERB BT — Baixo Tráfego (Rodovia / Campo Aberto)',
+    label: 'BT — Baixo tráfego de rádio',
     shortTag: 'ERB BT',
     compoundBounds: {
       xMin: -8.6,
@@ -214,7 +214,7 @@ export const SITE_TIER_CONFIGS: Record<SiteTier, SiteTierConfig> = {
   },
   MT: {
     tier: 'MT',
-    label: 'ERB MT — Médio Tráfego (SBS / Memorial RISP)',
+    label: 'MT — Médio tráfego de rádio',
     shortTag: 'ERB MT',
     compoundBounds: {
       xMin: -12.6,
@@ -239,7 +239,7 @@ export const SITE_TIER_CONFIGS: Record<SiteTier, SiteTierConfig> = {
   },
   AT: {
     tier: 'AT',
-    label: 'ERB AT — Alto Tráfego (MT Expandido / 4 Antenas)',
+    label: 'AT — Alto tráfego de rádio',
     shortTag: 'ERB AT',
     compoundBounds: {
       xMin: -12.6,

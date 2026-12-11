@@ -9,12 +9,13 @@ type VtrRole = 'TMO' | 'DMO_PAIR' | 'REPEATER_HUB' | 'REPEATER_END' | 'GATEWAY_H
 export interface VtrSpec {
   readonly id: string;
   readonly force: SecurityForce;
-  readonly radioMode: RadioMode;
+  readonly scenario: RadioMode;
   readonly role: VtrRole;
   readonly pairGroupId: string;
 }
 
 export interface VtrAgent extends VtrSpec {
+  readonly radioMode: RadioMode;
   readonly position: THREE.Vector3;
   readonly roofHeight: number;
   readonly antennaPosition: THREE.Vector3;
@@ -142,11 +143,13 @@ export function createVtrFleet(
     const body = new THREE.Mesh(model.paint, model.paintMat);
     body.castShadow = true;
     body.receiveShadow = true;
+    const radioMode = spec.role === 'REPEATER_END' || spec.role === 'GATEWAY_END' ? 'DMO' : spec.scenario;
     const node = new THREE.Mesh(nodeGeo, own(new THREE.MeshBasicMaterial({
-      color: new THREE.Color(RADIO_MODE_COLORS[spec.radioMode]).multiplyScalar(0.35),
+      color: new THREE.Color(RADIO_MODE_COLORS[radioMode]).multiplyScalar(0.35),
       toneMapped: false,
     })));
     node.position.copy(model.antennaTip);
+    node.userData.ignoreRaycast = true;
     const redMat = light(RED_LED);
     const otherMat = light(OTHER_LED[spec.force]);
     root.add(
@@ -162,7 +165,7 @@ export function createVtrFleet(
     phases[index] = phase;
 
     const agent: VtrAgent = {
-      ...spec, meshRoot: root, position: new THREE.Vector3(),
+      ...spec, radioMode, meshRoot: root, position: new THREE.Vector3(),
       roofHeight: model.antennaTip.y - 0.47,
       antennaPosition: new THREE.Vector3(), antennaNode: node,
     };
@@ -181,10 +184,12 @@ export function createVtrFleet(
       vehicle.root.position.set(x, y, z);
       vehicle.root.rotation.y = yaw;
       agent.position.set(x + ox, y + oy, z + oz);
+      const sin = Math.sin(yaw);
+      const cos = Math.cos(yaw);
       agent.antennaPosition.set(
-        agent.position.x + tip.z * Math.sin(yaw),
+        agent.position.x + tip.x * cos + tip.z * sin,
         agent.position.y + tip.y,
-        agent.position.z + tip.z * Math.cos(yaw)
+        agent.position.z - tip.x * sin + tip.z * cos
       );
       const blink = THREE.MathUtils.pingpong(elapsed * FLASH_HZ * 2 + vehicle.phase);
       const red = reduceMotion.matches ? 0.22 : blink ** 3;

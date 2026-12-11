@@ -146,7 +146,7 @@ export class EquipmentModal {
     integ.className = 'modal-integration modal-anim-item';
     const integLabel = document.createElement('div');
     integLabel.className = 'modal-integration-label';
-    integLabel.textContent = 'Integração na SBS';
+    integLabel.textContent = 'Como se liga à estação';
     const integText = document.createElement('p');
     integText.className = 'modal-integration-text';
     integText.textContent = spec.integration;

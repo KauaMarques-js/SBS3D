@@ -659,11 +659,11 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   telCtx.strokeRect(674, 294, 212, 88);
   telCtx.fillStyle = '#e2e8f0';
   telCtx.font = '700 18px Inter, sans-serif';
-  telCtx.fillText('ERB BT — TETRA/LTE', 690, 326);
+  telCtx.fillText('RÁDIO BT — TETRA/LTE', 690, 326);
   telCtx.fillStyle = '#94a3b8';
   telCtx.font = '500 14px Inter, sans-serif';
-  telCtx.fillText('48V DC • IP65 OUTDOOR', 690, 352);
-  telCtx.fillText('RF CHASSIS UNIT', 690, 372);
+  telCtx.fillText('48 V • IP65', 690, 352);
+  telCtx.fillText('RÁDIO DA ESTAÇÃO', 690, 372);
 
   // Linha horizontal de divisão estética do chassi
   telCtx.fillStyle = 'rgba(71, 85, 105, 0.22)';
@@ -685,7 +685,7 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   // Rodapé de indicação de portas inferiores (PWR / RF1 / RF2 / OPT)
   telCtx.fillStyle = '#475569';
   telCtx.font = '700 20px "IBM Plex Mono", sans-serif';
-  ['DC PWR', 'RF ANT 1', 'RF ANT 2', 'FIBER / ETH'].forEach((label, idx) => {
+  ['ENERGIA', 'ANTENA 1', 'ANTENA 2', 'REDE'].forEach((label, idx) => {
     telCtx.fillText(label, 140 + idx * 205, 1185);
   });
 
@@ -1662,11 +1662,11 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   cfRCtx.fillStyle = '#dcdcdc'; // Faixa azul-marinho fosca (~0.86)
   cfRCtx.fillRect(0, 34, 1024, 158);
 
-  // Tipografia branca nítida centralizada "PMMT"
+  // Identificação da Polícia Militar na fachada.
   cfCtx.fillStyle = '#f3f5f8';
   cfCtx.font = '700 84px "Space Grotesk", "IBM Plex Sans", sans-serif';
   cfCtx.textAlign = 'center';
-  cfCtx.fillText('PMMT', 512, 142);
+  cfCtx.fillText('POLÍCIA MILITAR • PMMT', 512, 142, 960);
   cfCtx.textAlign = 'left';
 
   // Sombra suave da marquise frontal na área central
@@ -2158,7 +2158,7 @@ export function createPBRLibrary(maxAnisotropy: number): PBRLibrary {
   cf2Ctx.fillStyle = '#f3f5f8';
   cf2Ctx.font = '700 76px "Space Grotesk", "IBM Plex Sans", sans-serif';
   cf2Ctx.textAlign = 'center';
-  cf2Ctx.fillText('PMMT', 512, 112);
+  cf2Ctx.fillText('POLÍCIA MILITAR • PMMT', 512, 112, 960);
   cf2Ctx.textAlign = 'left';
 
   // Linha sutil de laje entre 1º e 2º pavimentos

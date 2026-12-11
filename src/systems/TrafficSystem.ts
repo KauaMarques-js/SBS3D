@@ -116,7 +116,7 @@ export function buildTrafficSystem(
       laneGroups.push(lane);
       return;
     }
-    throw new Error(`Sem espaço para iniciar o tráfego na faixa ${kind}/${fixedCoord}`);
+    // Se não houver fase livre, a faixa continua vazia.
   };
 
   const addAvenue = (centerZ: number, offset: number, count: number, buses = false) => {
@@ -293,17 +293,17 @@ export function buildTrafficSystem(
       sampleRunner(carRunners[i]);
       const { x, y, z, yaw } = sampleOut;
 
-      dummy.position.set(x, y + 0.44, z);
+      dummy.position.set(x, y + 0.28, z);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       carBodiesMesh.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, y + 0.94, z);
+      dummy.position.set(x, y + 0.81, z);
       dummy.updateMatrix();
       carCabinsMesh.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, y + 0.04, z);
+      dummy.position.set(x, y + 0.002, z);
       dummy.updateMatrix();
       carShadowsMesh.setMatrixAt(i, dummy.matrix);
     }
@@ -317,13 +317,13 @@ export function buildTrafficSystem(
         sampleRunner(busRunners[i]);
         const { x, y, z, yaw } = sampleOut;
 
-        dummy.position.set(x, y + 1.52, z);
+        dummy.position.set(x, y + 1.375, z);
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         busBodiesMesh.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(x, y + 0.04, z);
+        dummy.position.set(x, y + 0.002, z);
         dummy.updateMatrix();
         busShadowsMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -338,6 +338,11 @@ export function buildTrafficSystem(
     group: root,
     update: updateAll,
     dispose() {
+      carBodiesMesh.dispose();
+      carCabinsMesh.dispose();
+      carShadowsMesh.dispose();
+      busBodiesMesh?.dispose();
+      busShadowsMesh?.dispose();
       disposables.forEach((item) => item.dispose());
     },
   };

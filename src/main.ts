@@ -24,6 +24,9 @@ import {
 import {
   buildCityConnectorInfill,
   getValleyElevation,
+  VALLEY_CENTER_Z,
+  VALLEY_SEGMENTS,
+  VALLEY_SIZE,
 } from './environment/CityConnectorInfill';
 import { buildTerrainAndYard } from './environment/TerrainAndYard';
 import { buildUrbanDenseAT } from './environment/UrbanDenseAT';
@@ -36,12 +39,7 @@ import {
 } from './environment/Vegetation';
 import { PBRLibrary, createPBRLibrary } from './materials/pbrLibrary';
 import { SBSAssembly, buildSBSStation } from './models';
-import { TOWER_OMNI_ARM_LENGTH } from './models/AntenaOmni';
-import {
-  TOWER_LINK_MOUNT_Y,
-  TOWER_OMNI_MOUNT_Y,
-  getTowerHalfWidthAtY,
-} from './models/TorreTransmissao';
+import { TOWER_LINK_MOUNT_Y } from './models/TorreTransmissao';
 import {
   ACTIVE_ENVIRONMENT,
   ACTIVE_SITE_TIER,
@@ -182,6 +180,8 @@ function bootstrap(): void {
 
   let isStarted = false;
   let startTransitionTl: gsap.core.Timeline | null = null;
+  const listeners = new AbortController();
+  const listenerOptions = { signal: listeners.signal };
 
   const interactionHint = new InteractionHint();
   const bootCurtain = document.getElementById('boot-curtain');
@@ -221,13 +221,13 @@ function bootstrap(): void {
 
   if (topControlsBar) {
     gsap.set(topControlsBar, { autoAlpha: 0, y: -10 });
-    topControlsBar.addEventListener('pointerdown', (e) => e.stopPropagation());
-    topControlsBar.addEventListener('pointerup', (e) => e.stopPropagation());
+    topControlsBar.addEventListener('pointerdown', (e) => e.stopPropagation(), listenerOptions);
+    topControlsBar.addEventListener('pointerup', (e) => e.stopPropagation(), listenerOptions);
   }
   if (tierPanelDrawer) {
     gsap.set(tierPanelDrawer, { autoAlpha: 0, y: -10 });
-    tierPanelDrawer.addEventListener('pointerdown', (e) => e.stopPropagation());
-    tierPanelDrawer.addEventListener('pointerup', (e) => e.stopPropagation());
+    tierPanelDrawer.addEventListener('pointerdown', (e) => e.stopPropagation(), listenerOptions);
+    tierPanelDrawer.addEventListener('pointerup', (e) => e.stopPropagation(), listenerOptions);
   }
 
   const syncTopControls = (cfg: SiteSceneConfig): void => {
@@ -242,7 +242,7 @@ function bootstrap(): void {
       card.setAttribute('aria-checked', String(active));
       const statusEl = card.querySelector('.tier-drawer-status');
       if (statusEl) {
-        statusEl.textContent = active ? 'SELECIONADO / ATIVO' : 'Disponível';
+        statusEl.textContent = active ? 'Em exibição' : 'Disponível';
       }
     });
     if (topForceLabel) {
@@ -268,13 +268,14 @@ function bootstrap(): void {
   try {
     sceneManager = new SceneManager(container, onFirstFrame);
   } catch (err) {
+    listeners.abort();
     console.error('[SBS3D] Falha ao iniciar WebGL:', err);
     const target = bootCurtain ?? container;
     target.innerHTML = `
       <div style="max-width:460px;margin:auto;padding:24px;border-radius:14px;background:rgba(15,23,42,0.92);color:#f8fafc;font-family:system-ui,sans-serif;text-align:left;border:1px solid rgba(148,163,184,0.28);box-shadow:0 20px 50px rgba(0,0,0,0.45);">
-        <h2 style="margin:0 0 8px;font-size:18px;">WebGL indisponível no navegador</h2>
+        <h2 style="margin:0 0 8px;font-size:18px;">A cena 3D não abriu</h2>
         <p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#cbd5e1;">
-          O navegador não conseguiu criar um contexto 3D WebGL (aceleração gráfica desativada ou processo de GPU suspenso).
+          O navegador não conseguiu exibir a cena em 3D. Verifique se a aceleração gráfica está ligada.
         </p>
         <p style="margin:0;font-size:13px;line-height:1.5;color:#94a3b8;">
           No Brave/Chrome, abra <strong>brave://settings/system</strong>, ative <strong>Usar aceleração gráfica quando disponível</strong> e reinicie o navegador (ou reinicie após suspender o sistema).
@@ -289,11 +290,10 @@ function bootstrap(): void {
   // 2. Vale natural emoldurado por colinas suaves (reusa pbr.terrain) para limitar o mapa de forma orgânica sem horizonte vazio infinito
   const chunkBaseGroup = new THREE.Group();
   chunkBaseGroup.name = 'UnifiedTriangleChunkBase';
-  const horizonCenterZ = -70;
-  const baseHorizonGeo = new THREE.PlaneGeometry(1260, 1260, 64, 64);
+  const baseHorizonGeo = new THREE.PlaneGeometry(VALLEY_SIZE, VALLEY_SIZE, VALLEY_SEGMENTS, VALLEY_SEGMENTS);
   baseHorizonGeo.rotateX(-Math.PI / 2);
   const bhUv = baseHorizonGeo.attributes.uv;
-  const bhScale = 1260 / 380;
+  const bhScale = VALLEY_SIZE / 380;
   for (let i = 0; i < bhUv.count; i++) {
     bhUv.setXY(i, bhUv.getX(i) * bhScale, bhUv.getY(i) * bhScale);
   }
@@ -306,14 +306,14 @@ function bootstrap(): void {
   for (let i = 0; i < bhPos.count; i++) {
     const x = bhPos.getX(i);
     const localZ = bhPos.getZ(i);
-    const worldZ = localZ + horizonCenterZ;
+    const worldZ = localZ + VALLEY_CENTER_Z;
     const hillY = getValleyElevation(x, worldZ);
     bhPos.setY(i, hillY);
 
     const mixVal = 0.5 + 0.5 * Math.sin(x * 0.015 + 0.4) * Math.cos(worldZ * 0.014 - 0.6);
     cTmp.copy(cGrassA).lerp(cGrassB, mixVal * 0.65);
     if (hillY > 0.5) {
-      cTmp.lerp(cHillShade, Math.min(0.45, hillY / 42));
+      cTmp.lerp(cHillShade, Math.min(0.56, hillY / 108));
     }
     bhCols[i * 3] = cTmp.r;
     bhCols[i * 3 + 1] = cTmp.g;
@@ -322,7 +322,7 @@ function bootstrap(): void {
   baseHorizonGeo.setAttribute('color', new THREE.BufferAttribute(bhCols, 3));
   baseHorizonGeo.computeVertexNormals();
   const baseHorizon = new THREE.Mesh(baseHorizonGeo, pbr.terrain);
-  baseHorizon.position.set(0, -0.06, horizonCenterZ);
+  baseHorizon.position.set(0, -0.06, VALLEY_CENTER_Z);
   baseHorizon.receiveShadow = true;
   baseHorizon.updateMatrix();
   baseHorizon.matrixAutoUpdate = false;
@@ -467,7 +467,7 @@ function bootstrap(): void {
   });
 
   // 4. Malha Urbana Contínua (MT <-> Centro <-> AT) + Rodovias Rurais ligando até a BT (100% assets existentes)
-  const cityInfill = buildCityConnectorInfill(pbr, btHighway !== null, btFacility !== null);
+  const cityInfill = buildCityConnectorInfill(pbr, btHighway !== null);
   const allVtrAgents = cityInfill.vtrAgents;
   const vtrById = new Map(allVtrAgents.map((agent) => [agent.id, agent]));
   chunkBaseGroup.add(cityInfill.group);
@@ -535,22 +535,12 @@ function bootstrap(): void {
     btOffset: btOff,
     extraTrees,
     extraGrassZones,
+    ruralExclusions: cityInfill.ruralExclusions,
   });
   sceneManager.scene.add(unifiedVegetation.group);
 
   // 5. Enlaces micro-ondas entre parabólicas (05) + Cobertura 360° e handover de VTRs pela Omni (01)
   sceneManager.scene.updateMatrixWorld(true);
-
-  const omniOutX = getTowerHalfWidthAtY(TOWER_OMNI_MOUNT_Y) + TOWER_OMNI_ARM_LENGTH;
-  const omniPos = (
-    off: readonly [number, number, number],
-    side: 1 | -1
-  ): THREE.Vector3 =>
-    new THREE.Vector3(
-      off[0] + side * omniOutX,
-      off[1] + TOWER_OMNI_MOUNT_Y + 4.85,
-      off[2]
-    );
 
   const btDishes = btStation.getDishWorldPositions();
   const mtDishes = mtStation.getDishWorldPositions();
@@ -558,10 +548,11 @@ function bootstrap(): void {
 
   const towerNodes: RFTowerNode[] = (['BT', 'MT', 'AT'] as const).map((t) => {
     const off = TIER_WORLD_OFFSETS[t];
+    const antenna = stationsByTier.get(t)!.get('01')!.userData.rfAnchor as THREE.Object3D;
     return {
       tier: t,
       basePosition: new THREE.Vector3(off[0], off[1], off[2]),
-      omniTopPosition: omniPos(off, 1),
+      omniTopPosition: antenna.getWorldPosition(new THREE.Vector3()),
       // A cobertura do cenário didático alcança o anel e permite troca entre ERBs.
       coverageRadius: Math.max(getActiveSiteConfig(t).rfCoverageRadius, 242),
     };
@@ -574,7 +565,6 @@ function bootstrap(): void {
     ],
     towers: towerNodes,
     vtrAgents: allVtrAgents,
-    isRepeaterPathBlocked: cityInfill.isRepeaterPathBlocked,
   });
   sceneManager.scene.add(rfSignal.group);
 
@@ -607,7 +597,7 @@ function bootstrap(): void {
       topTierModeBtn.setAttribute('aria-expanded', String(isTierPanelExpanded));
     }
     if (topTierModeLabel) {
-      topTierModeLabel.textContent = isTierPanelExpanded ? 'Simplificar' : 'Detalhar';
+      topTierModeLabel.textContent = isTierPanelExpanded ? 'Recolher' : 'Ver cenários';
     }
     if (!tierPanelDrawer) return;
 
@@ -694,6 +684,7 @@ function bootstrap(): void {
     onClose: () => {
       detailRequestSeq++;
       if (isStarted) {
+        interaction.setEnabled(true);
         camCtrl.controls.enabled = true;
         setTopBarVisible(true);
       }
@@ -715,6 +706,7 @@ function bootstrap(): void {
     const snaps = await getSnapshotter(targetTier).getSnapshotsAsync(spec);
     if (reqId !== detailRequestSeq || !isStarted) return;
     interactionHint.hideHoverTooltip();
+    interaction.setEnabled(false);
     setTopBarVisible(false);
     camCtrl.controls.enabled = false;
     detailView.show(spec, snaps);
@@ -722,7 +714,9 @@ function bootstrap(): void {
 
   const dismissSelection = () => {
     if (!isStarted || detailView.isOpen()) return;
+    detailRequestSeq++;
     selectedId = null;
+    radioHud.setInspecting(false);
     interaction.setSelected(null);
     interactionHint.hideHoverTooltip();
     interactionHint.hideInteriorHintIfActive();
@@ -740,8 +734,10 @@ function bootstrap(): void {
     startMenu?.syncTier(tier);
 
     if (flyToHero) {
+      detailRequestSeq++;
       if (detailView.isOpen()) detailView.close();
       selectedId = null;
+      radioHud.setInspecting(false);
       interaction.setSelected(null);
       modal.hide();
       interactionHint.hideHoverTooltip();
@@ -749,19 +745,21 @@ function bootstrap(): void {
       closeAllSheltersExcept();
 
       // Voo vivo e contínuo pela cena acompanhando os enlaces do Rádio Enlace (05) e cobertura Omni (01)
-      camCtrl.applyScenarioPoses(
-        getMenuCameraPose(tier, envPreset),
-        getHeroCameraPose(tier, envPreset),
-        tier,
-        immediateSnap
-      );
     }
+    camCtrl.applyScenarioPoses(
+      getMenuCameraPose(tier, envPreset),
+      getHeroCameraPose(tier, envPreset),
+      tier,
+      immediateSnap,
+      flyToHero
+    );
 
     return updated;
   };
 
   const selectEquipment = (id: EquipmentId, tier: SiteTier = getCurrentSiteTier()) => {
     if (!isStarted) return;
+    detailRequestSeq++;
     stopFollowing();
     if (tier !== getCurrentSiteTier()) {
       // Atualiza o foco da estação/sombra/pills caso o usuário clique diretamente em outra torre do triângulo
@@ -773,6 +771,7 @@ function bootstrap(): void {
     const spec = getEquipmentById(id, tier);
     selectedId = id;
     selectedTier = tier;
+    radioHud.setInspecting(true);
 
     interactionHint.hideHoverTooltip();
     interactionHint.markFirstInteraction();
@@ -791,8 +790,8 @@ function bootstrap(): void {
       if (id === '04' && wasClosed && !discoveredInteriorByTier.has(tier)) {
         discoveredInteriorByTier.add(tier);
         const hintMsg = siteConfig.externalTeltronic
-          ? 'Toque no Rack interno para inspecionar'
-          : 'Toque no Rack ou no Rádio interno para inspecionar';
+          ? 'Selecione o rack para ver o que há dentro'
+          : 'Selecione o rack ou o rádio para ver os detalhes';
         interactionHint.showInteriorHintOnce(0.5, hintMsg);
         interaction.playDiscoveryWave(
           siteConfig.externalTeltronic ? ['02'] : ['02', '03'],
@@ -814,8 +813,9 @@ function bootstrap(): void {
   const modal = new EquipmentModal(dismissSelection, openLearnMore);
 
   const setRadioMode = (mode: RadioModeFilter): void => {
+    if (selectedId && !detailView.isOpen()) dismissSelection();
     const followed = camCtrl.followedVtrId;
-    if (followed && vtrById.get(followed)?.radioMode !== mode) stopFollowingAndReturn();
+    if (followed && mode !== 'ALL' && vtrById.get(followed)?.scenario !== mode) stopFollowingAndReturn();
     const updated = setSceneConfig({ activeRadioMode: mode });
     rfSignal.setMode(updated.activeRadioMode);
     radioHud.setMode(updated.activeRadioMode);
@@ -830,14 +830,15 @@ function bootstrap(): void {
   const stopFollowingAndReturn = (): boolean => {
     if (!stopFollowing()) return false;
     focusVertex(getCurrentSiteTier());
-    camCtrl.protectStationReturn();
     return true;
   };
 
   const selectVtr = (id: string): void => {
     const agent = vtrById.get(id);
     if (!agent || !isStarted || detailView.isOpen() || camCtrl.followedVtrId === id) return;
+    detailRequestSeq++;
     selectedId = null;
+    radioHud.setInspecting(false);
     interaction.setSelected(null);
     interactionHint.hideHoverTooltip();
     interactionHint.hideInteriorHintIfActive();
@@ -845,7 +846,7 @@ function bootstrap(): void {
     modal.hide();
     closeAllSheltersExcept();
     stopFollowing();
-    setRadioMode(agent.radioMode);
+    setRadioMode(agent.scenario);
     camCtrl.followVtr(agent);
     radioHud.setFollow(agent);
   };
@@ -854,7 +855,7 @@ function bootstrap(): void {
     onMode: setRadioMode,
     onSelectVtr: selectVtr,
     onStop: stopFollowingAndReturn,
-    getTower: (agent) => rfSignal.getConnectedTower(agent),
+    getTower: (agent) => rfSignal.getConnectedTower(agent, true),
   });
 
   const interaction = new InteractionManager(
@@ -953,6 +954,7 @@ function bootstrap(): void {
     }
 
     selectedId = null;
+    radioHud.setInspecting(false);
     interaction.setSelected(null);
     modal.hide();
     closeAllSheltersExcept();
@@ -974,7 +976,7 @@ function bootstrap(): void {
   topMenuBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     returnToMenu();
-  });
+  }, listenerOptions);
 
   topTierPills.forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -983,7 +985,7 @@ function bootstrap(): void {
       if (targetTier) {
         switchTier(targetTier);
       }
-    });
+    }, listenerOptions);
   });
 
   tierDrawerCards.forEach((card) => {
@@ -993,18 +995,18 @@ function bootstrap(): void {
       if (targetTier) {
         switchTier(targetTier);
       }
-    });
+    }, listenerOptions);
   });
 
   topTierModeBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     setTierPanelExpanded(!isTierPanelExpanded);
-  });
+  }, listenerOptions);
 
   tierDrawerCollapseBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     setTierPanelExpanded(false);
-  });
+  }, listenerOptions);
 
   startMenu = new StartMenu(beginExperience, switchTier, getCurrentSiteTier());
 
@@ -1035,11 +1037,18 @@ function bootstrap(): void {
       applySceneConfig(customEv.detail);
     }
   };
-  window.addEventListener('sbs:set-config', handleExternalConfigEvent);
+  window.addEventListener('sbs:set-config', handleExternalConfigEvent, listenerOptions);
 
   const cleanupAll = () => {
-    window.removeEventListener('sbs:set-config', handleExternalConfigEvent);
+    if (listeners.signal.aborted) return;
+    listeners.abort();
+    isStarted = false;
+    detailRequestSeq++;
+    delete window.SBSViewer;
+    delete (window as unknown as Record<string, unknown>).__SBS_STATE__;
     topBarTween?.kill();
+    drawerTween?.kill();
+    if (bootCurtain) gsap.killTweensOf(bootCurtain);
     startTransitionTl?.kill();
     startMenu?.dispose();
     detailView.dispose();
@@ -1066,10 +1075,11 @@ function bootstrap(): void {
       if (v.btEnvGroup) disposeSubtree(v.btEnvGroup, sharedPbr);
     });
     vertices.clear();
+    stationsByTier.clear();
 
     cityInfill.dispose();
     sceneManager.scene.remove(chunkBaseGroup);
-    disposeSubtree(chunkBaseGroup, sharedPbr);
+    baseHorizonGeo.dispose();
 
     interactionHint.dispose();
     modal.dispose();
@@ -1078,12 +1088,9 @@ function bootstrap(): void {
     sceneManager.dispose();
   };
 
-  window.addEventListener('beforeunload', cleanupAll);
+  window.addEventListener('beforeunload', cleanupAll, listenerOptions);
   if (import.meta.hot) {
-    import.meta.hot.dispose(() => {
-      window.removeEventListener('beforeunload', cleanupAll);
-      cleanupAll();
-    });
+    import.meta.hot.dispose(cleanupAll);
   }
 
   window.SBSViewer = {

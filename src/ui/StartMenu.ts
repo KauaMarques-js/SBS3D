@@ -53,7 +53,7 @@ export class StartMenu {
       card.setAttribute('aria-checked', String(active));
     });
     if (this.startBtnLabel) {
-      this.startBtnLabel.textContent = `Explorar ERB ${tier}`;
+      this.startBtnLabel.textContent = `Explorar estação ${tier}`;
     }
   }
 

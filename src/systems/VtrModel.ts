@@ -72,19 +72,20 @@ export function buildVtrWheels() {
   const steel = new Surface();
   const lugDisc = new Surface();
   const tireSides = 8;
+  const wheelY = 0.376 * Math.cos(Math.PI / tireSides);
   for (const side of [-1, 1]) {
     for (const z of [-1.4, 1.4]) {
       const wheelCenter = (radius: number, index: number, x: number): Point => {
         const angle = (index + 0.5) * Math.PI * 2 / tireSides;
-        return [side * x, 0.406 + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+        return [side * x, wheelY + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
       };
       for (let i = 0; i < tireSides; i++) {
         tires.quad(
           wheelCenter(0.366, i, 0.76), wheelCenter(0.366, i + 1, 0.76),
           wheelCenter(0.376, i + 1, 0.995), wheelCenter(0.376, i, 0.995), side < 0
         );
-        const hubCenter: Point = [side * 1.005, 0.406, z];
-        const tireCenter: Point = [side * 0.994, 0.406, z];
+        const hubCenter: Point = [side * 1.005, wheelY, z];
+        const tireCenter: Point = [side * 0.994, wheelY, z];
         const outer = (radius: number, depth: number): [Point, Point] => {
           const a = wheelCenter(radius, i, depth);
           const b = wheelCenter(radius, i + 1, depth);
@@ -95,7 +96,8 @@ export function buildVtrWheels() {
       }
       // A calota central é escura e fica em relevo no aço estampado.
       const x = side * 1.008;
-      lugDisc.quad([x, 0.326, z], [x, 0.406, z - 0.08], [x, 0.486, z], [x, 0.406, z + 0.08], side < 0);
+      lugDisc.quad([x, wheelY - 0.08, z], [x, wheelY, z - 0.08],
+        [x, wheelY + 0.08, z], [x, wheelY, z + 0.08], side < 0);
     }
   }
   return {
@@ -255,6 +257,9 @@ export function buildVtrModel(force: SecurityForce) {
   ];
   if (suv) {
     for (const side of [-1, 1]) {
+      for (const z of [-1.79, -0.48]) {
+        trimParts.push(tube([side * 0.60, roofY, z], [side * 0.60, roofY + 0.065, z], 0.032));
+      }
       trimParts.push(tube([side * 0.60, roofY + 0.065, -1.86],
         [side * 0.60, roofY + 0.065, -0.4], 0.036));
     }
@@ -263,6 +268,10 @@ export function buildVtrModel(force: SecurityForce) {
 
   const barY = roofY + 0.045;
   const barZ = 0.22;
+  structure.quad([-0.65, roofY, barZ + 0.11], [0.65, roofY, barZ + 0.11],
+    [0.65, barY, barZ + 0.11], [-0.65, barY, barZ + 0.11]);
+  structure.quad([-0.65, roofY, barZ - 0.11], [0.65, roofY, barZ - 0.11],
+    [0.65, barY, barZ - 0.11], [-0.65, barY, barZ - 0.11], true);
   structure.quad([-0.65, barY, barZ - 0.11], [-0.65, barY, barZ + 0.11],
     [0.65, barY, barZ + 0.11], [0.65, barY, barZ - 0.11]);
   for (const [surface, x0, x1] of [[leftLight, -0.63, -0.13], [rightLight, 0.13, 0.63]] as const) {
@@ -279,6 +288,10 @@ export function buildVtrModel(force: SecurityForce) {
   // A área central translúcida une os módulos da barra.
   glass.quad([-0.13, barY + 0.06, barZ - 0.085], [-0.13, barY + 0.06, barZ + 0.085],
     [0.13, barY + 0.06, barZ + 0.085], [0.13, barY + 0.06, barZ - 0.085]);
+  for (const side of [-1, 1]) {
+    glass.quad([-0.13, barY, barZ + side * 0.101], [0.13, barY, barZ + side * 0.101],
+      [0.13, barY + 0.06, barZ + side * 0.085], [-0.13, barY + 0.06, barZ + side * 0.085], side < 0);
+  }
 
   const antennaZ = suv ? -0.66 : -0.39;
   const antennaHeight = roofY + 0.47;

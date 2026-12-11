@@ -164,7 +164,7 @@ export class EquipmentDetailView {
     const overSec = document.createElement('div');
     const overTitle = document.createElement('h3');
     overTitle.className = 'detail-section-title';
-    overTitle.textContent = 'Função na Estação Rádio Base';
+    overTitle.textContent = 'Para que serve';
     const overText = document.createElement('p');
     overText.className = 'detail-overview';
     overText.textContent = spec.detailedOverview;
@@ -176,7 +176,7 @@ export class EquipmentDetailView {
       const subSec = document.createElement('div');
       const subTitle = document.createElement('h3');
       subTitle.className = 'detail-section-title';
-      subTitle.textContent = 'Subsistemas Internos';
+      subTitle.textContent = 'O que tem dentro';
       const list = document.createElement('ul');
       list.className = 'modal-sublist';
       for (const item of spec.subItems) {
@@ -203,7 +203,7 @@ export class EquipmentDetailView {
     const hiSec = document.createElement('div');
     const hiTitle = document.createElement('h3');
     hiTitle.className = 'detail-section-title';
-    hiTitle.textContent = 'Detalhes Construtivos';
+    hiTitle.textContent = 'Como é feito';
     const hiList = document.createElement('ul');
     hiList.className = 'detail-highlights';
     for (const text of spec.highlights) {
@@ -219,11 +219,11 @@ export class EquipmentDetailView {
     hiSec.append(hiTitle, hiList);
     this.infoEl.appendChild(hiSec);
 
-    // Especificações Técnicas em grade
+    // Ficha técnica em grade
     const specSec = document.createElement('div');
     const specTitle = document.createElement('h3');
     specTitle.className = 'detail-section-title';
-    specTitle.textContent = 'Especificações Técnicas';
+    specTitle.textContent = 'Ficha técnica';
     const specGrid = document.createElement('div');
     specGrid.className = 'detail-specs-grid';
     for (const metric of spec.technicalSpecs) {
@@ -246,7 +246,7 @@ export class EquipmentDetailView {
     connSec.className = 'modal-integration';
     const connLabel = document.createElement('div');
     connLabel.className = 'modal-integration-label';
-    connLabel.textContent = 'Integração e Conexões na SBS';
+    connLabel.textContent = 'Como se liga à estação';
     const connText = document.createElement('p');
     connText.className = 'modal-integration-text';
     connText.textContent = spec.integration;

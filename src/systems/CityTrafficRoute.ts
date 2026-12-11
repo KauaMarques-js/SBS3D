@@ -43,14 +43,18 @@ export function buildCityTrafficRoute(
   return route;
 }
 
-export function sampleCityTrafficRoute(route: THREE.CurvePath<THREE.Vector3>) {
+export function sampleCityTrafficRoute(
+  route: THREE.CurvePath<THREE.Vector3>,
+  surfaceHeight: (x: number, z: number) => number
+) {
   const length = route.getLength();
   const count = Math.ceil(length / 0.35);
-  const samples = new Float32Array((count + 1) * 2);
+  const samples = new Float32Array((count + 1) * 3);
   for (let i = 0; i <= count; i++) {
     const point = route.getPoint(i / count);
-    samples[i * 2] = point.x;
-    samples[i * 2 + 1] = point.z;
+    samples[i * 3] = point.x;
+    samples[i * 3 + 1] = surfaceHeight(point.x, point.z);
+    samples[i * 3 + 2] = point.z;
   }
   return {
     length,
@@ -58,11 +62,11 @@ export function sampleCityTrafficRoute(route: THREE.CurvePath<THREE.Vector3>) {
       const index = THREE.MathUtils.euclideanModulo(distance, length) / length * count;
       const first = Math.floor(index);
       const t = index - first;
-      const offset = first * 2;
+      const offset = first * 3;
       target.set(
-        THREE.MathUtils.lerp(samples[offset], samples[offset + 2], t),
-        0,
-        THREE.MathUtils.lerp(samples[offset + 1], samples[offset + 3], t)
+        THREE.MathUtils.lerp(samples[offset], samples[offset + 3], t),
+        THREE.MathUtils.lerp(samples[offset + 1], samples[offset + 4], t),
+        THREE.MathUtils.lerp(samples[offset + 2], samples[offset + 5], t)
       );
     },
   };

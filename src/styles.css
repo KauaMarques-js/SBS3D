@@ -1052,9 +1052,7 @@ body {
   text-transform: uppercase;
   color: var(--ink-muted);
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
   min-width: 0;
 }
 
@@ -1604,6 +1602,8 @@ body {
   .top-controls-bar {
     top: max(12px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
     gap: 6px;
   }
 
@@ -1692,6 +1692,7 @@ body {
 
 .radio-nav {
   display: flex;
+  flex-wrap: wrap;
   width: max-content;
   max-width: 100%;
   padding: 4px;
@@ -1768,6 +1769,7 @@ body {
 
 .radio-units {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin: 8px 0 0;
 }

@@ -389,11 +389,14 @@ export class SceneManager {
     }
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
+    this.callbacks.length = 0;
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     window.removeEventListener('resize', this.handleResize);
     this.skyDome.geometry.dispose();
     this.skyDome.material.dispose();
     this.envRenderTarget?.dispose();
+    this.sunLight.shadow.dispose();
     this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 }

@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#111315" />
-  <title>Estação Rádio Base — SBS 3D</title>
+  <title>Estação de rádio SBS em 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -15,7 +15,7 @@
 
 <body>
   <!-- Cena 3D 100vw x 100vh limpa -->
-  <div id="canvas-root" aria-label="Visualizador 3D interativo da Estação Rádio Base SBS"></div>
+  <div id="canvas-root" aria-label="Estação de rádio SBS em 3D"></div>
 
   <!-- Cortina rápida de inicialização (desaparece no 1º frame) -->
   <div id="boot-curtain" aria-hidden="true"></div>
@@ -31,40 +31,40 @@
       <span class="top-menu-label">Menu</span>
     </button>
 
-    <div id="top-tier-switcher" class="top-tier-switcher" role="radiogroup" aria-label="Alternar porte da estação">
+    <div id="top-tier-switcher" class="top-tier-switcher" role="radiogroup" aria-label="Escolher estação">
       <button type="button" class="top-tier-pill is-active" data-tier="BT" role="radio" aria-checked="true" disabled>
         <span class="top-tier-dot" aria-hidden="true"></span>
-        <span>BT</span>
+        <span>BT • Baixo</span>
       </button>
       <button type="button" class="top-tier-pill" data-tier="MT" role="radio" aria-checked="false" disabled>
         <span class="top-tier-dot" aria-hidden="true"></span>
-        <span>MT</span>
+        <span>MT • Médio</span>
       </button>
       <button type="button" class="top-tier-pill" data-tier="AT" role="radio" aria-checked="false" disabled>
         <span class="top-tier-dot" aria-hidden="true"></span>
-        <span>AT</span>
+        <span>AT • Alto</span>
       </button>
     </div>
 
     <button id="top-tier-mode-btn" class="top-mode-btn" type="button" aria-expanded="false"
-      aria-controls="tier-panel-drawer" title="Alternar entre seletor simplificado e painel detalhado" disabled>
+      aria-controls="tier-panel-drawer" title="Mostrar os cenários das estações" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
         stroke-linejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="4" rx="1" />
         <rect x="3" y="10" width="18" height="4" rx="1" />
         <rect x="3" y="16" width="18" height="4" rx="1" />
       </svg>
-      <span id="top-tier-mode-label">Detalhar</span>
+      <span id="top-tier-mode-label">Ver cenários</span>
     </button>
   </div>
 
   <!-- Painel Expandido opcional: Perfil de Tráfego (BT / MT / AT) -->
-  <aside id="tier-panel-drawer" class="tier-panel-drawer" aria-label="Perfil de Tráfego da Estação" aria-hidden="true">
+  <aside id="tier-panel-drawer" class="tier-panel-drawer" aria-label="Cenários da estação" aria-hidden="true">
     <div class="tier-drawer-header">
-      <span class="tier-drawer-title">PERFIL DE TRÁFEGO</span>
+      <span class="tier-drawer-title">ESCOLHA UM CENÁRIO</span>
       <button id="tier-drawer-collapse-btn" class="tier-drawer-collapse" type="button"
-        title="Voltar para o modo simplificado" disabled>
-        <span>Simplificar</span>
+        title="Recolher os cenários" disabled>
+        <span>Recolher</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
           stroke-linejoin="round" aria-hidden="true">
           <polyline points="18 15 12 9 6 15" />
@@ -72,58 +72,58 @@
       </button>
     </div>
 
-    <div class="tier-drawer-list" role="radiogroup" aria-label="Selecionar torre por perfil de tráfego">
+    <div class="tier-drawer-list" role="radiogroup" aria-label="Escolher torre pelo cenário">
       <button type="button" class="tier-drawer-card is-active" data-tier="BT" role="radio" aria-checked="true" disabled>
         <div class="tier-drawer-card-top">
           <div class="tier-drawer-card-id">
             <span class="tier-drawer-badge">BT</span>
-            <span class="tier-drawer-name">Baixo Tráfego</span>
+            <span class="tier-drawer-name">Baixo tráfego</span>
           </div>
-          <span class="tier-drawer-status">SELECIONADO / ATIVO</span>
+          <span class="tier-drawer-status">Em exibição</span>
         </div>
-        <p class="tier-drawer-desc">Rodovia rural, gabinete outdoor compacto.</p>
+        <p class="tier-drawer-desc">Estação em uma área mais afastada, com menor demanda de chamadas. Usa uma antena e atende a Polícia Penal (SISPEN) no cenário.</p>
       </button>
 
       <button type="button" class="tier-drawer-card" data-tier="MT" role="radio" aria-checked="false" disabled>
         <div class="tier-drawer-card-top">
           <div class="tier-drawer-card-id">
             <span class="tier-drawer-badge">MT</span>
-            <span class="tier-drawer-name">Médio Tráfego</span>
+            <span class="tier-drawer-name">Médio tráfego</span>
           </div>
           <span class="tier-drawer-status">Disponível</span>
         </div>
-        <p class="tier-drawer-desc">Bairro metropolitano, gabinete 41U climatizado.</p>
+        <p class="tier-drawer-desc">Estação para demanda intermediária de chamadas. Usa três antenas e atende o Corpo de Bombeiros (CBMT) no cenário.</p>
       </button>
 
       <button type="button" class="tier-drawer-card" data-tier="AT" role="radio" aria-checked="false" disabled>
         <div class="tier-drawer-card-top">
           <div class="tier-drawer-card-id">
             <span class="tier-drawer-badge">AT</span>
-            <span class="tier-drawer-name">Alto Tráfego</span>
+            <span class="tier-drawer-name">Alto tráfego</span>
           </div>
           <span class="tier-drawer-status">Disponível</span>
         </div>
-        <p class="tier-drawer-desc">Centro urbano denso, duplo enlace.</p>
+        <p class="tier-drawer-desc">Cenário de expansão para maior demanda de chamadas, com quatro antenas e duas ligações entre torres. Atende a Polícia Militar (PM).</p>
       </button>
     </div>
   </aside>
 
   <!-- Tela de Menu Inicial editorial/técnica sobre a cena 3D viva -->
-  <section id="start-menu" class="start-menu" aria-label="Boas-vindas à Estação Rádio Base SBS">
+  <section id="start-menu" class="start-menu" aria-label="Boas-vindas à estação de rádio SBS">
     <div class="start-menu-frame">
       <header class="start-header start-anim">
         <div class="start-kicker">
           <span class="start-kicker-mark" aria-hidden="true"></span>
-          <span>SBS // ESTAÇÃO RÁDIO BASE</span>
+          <span>SBS • ESTAÇÃO DE RÁDIO</span>
         </div>
-        <h1 class="start-title">Partes da SBS</h1>
+        <h1 class="start-title">Estação de rádio em 3D</h1>
         <p class="start-subtitle">
-          Selecione o porte da estação para inspecionar em 3D a torre, o conjunto de rádio e a infraestrutura de campo.
+          Compare três estações pelo volume de chamadas de rádio que cada cenário representa. Explore os equipamentos e acompanhe a comunicação entre viaturas.
         </p>
       </header>
 
       <!-- Seletor arquitetônico de Representações (BT, MT e AT ativos) -->
-      <div class="tier-selector start-anim" role="radiogroup" aria-label="Representações da Estação Rádio Base">
+      <div class="tier-selector start-anim" role="radiogroup" aria-label="Cenários da estação de rádio">
         <button type="button" class="tier-card is-selected" data-tier="BT" role="radio" aria-checked="true">
           <div class="tier-card-top">
             <span class="tier-code">BT</span>
@@ -132,8 +132,8 @@
               <span>Disponível</span>
             </span>
           </div>
-          <div class="tier-name">Baixo Tráfego</div>
-          <p class="tier-desc">Rodovia rural, gabinete outdoor compacto.</p>
+          <div class="tier-name">Baixo tráfego</div>
+          <p class="tier-desc">Estação em uma área mais afastada, com menor demanda de chamadas. Usa uma antena e atende a Polícia Penal (SISPEN) no cenário.</p>
         </button>
 
         <button type="button" class="tier-card" data-tier="MT" role="radio" aria-checked="false">
@@ -144,8 +144,8 @@
               <span>Disponível</span>
             </span>
           </div>
-          <div class="tier-name">Médio Tráfego</div>
-          <p class="tier-desc">Bairro metropolitano, abrigo técnico climatizado.</p>
+          <div class="tier-name">Médio tráfego</div>
+          <p class="tier-desc">Estação para demanda intermediária de chamadas. Usa três antenas e atende o Corpo de Bombeiros (CBMT) no cenário.</p>
         </button>
 
         <button type="button" class="tier-card" data-tier="AT" role="radio" aria-checked="false">
@@ -156,14 +156,14 @@
               <span>Disponível</span>
             </span>
           </div>
-          <div class="tier-name">Alto Tráfego</div>
-          <p class="tier-desc">Centro urbano denso, mais enlaces e antenas.</p>
+          <div class="tier-name">Alto tráfego</div>
+          <p class="tier-desc">Cenário de expansão para maior demanda de chamadas, com quatro antenas e duas ligações entre torres. Atende a Polícia Militar (PM).</p>
         </button>
       </div>
 
       <div class="start-actions start-anim">
         <button id="btn-start-experience" class="start-cta-btn" type="button">
-          <span>Explorar ERB BT</span>
+          <span>Explorar estação BT</span>
           <svg class="start-cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12" />
@@ -197,7 +197,7 @@
   <div id="hover-tooltip" class="hover-tooltip" aria-hidden="true">
     <span id="hover-tooltip-name" class="hover-tooltip-name"></span>
     <span class="hover-tooltip-sep" aria-hidden="true">/</span>
-    <span class="hover-tooltip-cta">Inspecionar</span>
+    <span class="hover-tooltip-cta">Ver equipamento</span>
   </div>
 
   <!-- Painel Técnico Lateral (desktop) / Bottom-Sheet (mobile) -->
@@ -213,7 +213,7 @@
         </div>
         <h2 id="modal-title" class="modal-title"></h2>
       </div>
-      <button id="modal-close" class="modal-close-btn" type="button" aria-label="Fechar painel técnico">
+      <button id="modal-close" class="modal-close-btn" type="button" aria-label="Fechar informações do equipamento">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
           stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18" />
@@ -226,7 +226,7 @@
 
     <footer class="modal-footer">
       <button id="modal-learn-more" class="modal-learn-more-btn" type="button">
-        <span>Ficha técnica completa</span>
+        <span>Ver detalhes e ficha técnica</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
           stroke-linejoin="round" aria-hidden="true">
           <line x1="7" y1="17" x2="17" y2="7" />
@@ -260,12 +260,12 @@
 
       <div class="detail-grid">
         <!-- Galeria de Vistas 3D (Frente, Lateral e Perspectiva/Traseira) -->
-        <section class="detail-gallery" aria-label="Vistas técnicas do equipamento">
+        <section class="detail-gallery" aria-label="Imagens do equipamento">
           <div class="detail-stage">
             <img id="detail-main-img" class="detail-main-img" alt="" />
           </div>
           <p id="detail-view-caption" class="detail-view-caption"></p>
-          <div id="detail-thumbs" class="detail-thumbs" role="tablist" aria-label="Selecionar ângulo de visualização">
+          <div id="detail-thumbs" class="detail-thumbs" role="tablist" aria-label="Escolher vista do equipamento">
           </div>
         </section>
 

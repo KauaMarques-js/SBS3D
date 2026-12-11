@@ -94,8 +94,8 @@ export class InteractionHint {
     this.activeMode = 'initial';
     this.pillEl.classList.remove('is-interior-mobile');
     this.textEl.textContent = this.isCoarsePointer
-      ? 'Toque em um equipamento para ver as informações'
-      : 'Clique em um equipamento para ver as informações';
+      ? 'Toque em um equipamento para ver como funciona ou em uma viatura para acompanhar'
+      : 'Clique em um equipamento para ver como funciona ou em uma viatura para acompanhar';
 
     this.pillTl?.kill();
     this.pillEl.setAttribute('aria-hidden', 'false');
@@ -127,7 +127,7 @@ export class InteractionHint {
    */
   public showInteriorHintOnce(
     delaySeconds = 0.48,
-    text = 'Toque no Rack interno para inspecionar'
+    text = 'Selecione o rack para ver o que há dentro'
   ): void {
     if (this.interiorShownOnce || this.interiorDismissed) return;
     this.interiorShownOnce = true;

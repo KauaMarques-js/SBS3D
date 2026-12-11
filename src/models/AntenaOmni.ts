@@ -157,6 +157,7 @@ export function buildAntenaOmni(pbr: PBRLibrary, tier: SiteTier = 'BT'): THREE.G
       pbr.radomeWhite
     );
     tipCap.position.set(outerX, mountY + 0.56 + height, outerZ);
+    if (angle === 0) group.userData.rfAnchor = tipCap;
     group.add(tipCap);
 
     // Conector coaxial 7-16 DIN + bota de vedação preta + cabo jumper seguindo pelo braço até o esteiramento

@@ -5,37 +5,33 @@ import { VtrAgent } from '../systems/VtrFleet';
 const modes: RadioMode[] = ['TMO', 'DMO', 'REPEATER', 'GATEWAY'];
 const content = {
   TMO: {
-    label: 'MODO TMO • VTR ↔ ERB',
-    route: 'VTR ↔ Torre SBS ↔ Rede',
+    route: 'VTR ↔ Torre SBS',
     tower: 'Sim',
-    detail: 'A ERB dá cobertura ampla, acesso ao despacho central e handover automático entre estações.',
+    detail: 'A rede de torres amplia a cobertura e conecta a viatura à central. Em deslocamento, o rádio troca de torre automaticamente.',
   },
   DMO: {
-    label: 'MODO DMO • VTR ↔ VTR',
     route: 'VTR ↔ VTR',
     tower: 'Não',
-    detail: 'Comunicação direta entre rádios. Funciona fora da cobertura da ERB e em ocorrências locais.',
+    detail: 'Os rádios das viaturas se comunicam diretamente a curta distância, inclusive fora da cobertura da torre ou durante uma falha da rede.',
   },
   REPEATER: {
-    label: 'MODO REPEATER • REPETIDORA DMO',
-    route: 'VTR A ↔ VTR Repetidora ↔ VTR B',
+    route: 'Viatura A ↔ Viatura repetidora ↔ Viatura B',
     tower: 'Não',
-    detail: 'Uma viatura retransmite o DMO entre duas VTRs sem visada direta. O trecho tracejado indica o enlace direto bloqueado.',
+    detail: 'A viatura repetidora recebe e retransmite o sinal em DMO para ampliar o alcance local ou contornar obstáculos, como prédios e morros. As demais viaturas continuam em DMO.',
   },
   GATEWAY: {
-    label: 'MODO GATEWAY • DMO ↔ TMO',
-    route: 'VTR em sombra ↔ VTR Gateway ↔ Torre SBS',
-    tower: 'Apenas via Gateway',
-    detail: 'Uma viatura com sinal converte o DMO local em TMO e dá às VTRs em sombra acesso à rede central.',
+    route: 'Viatura sem sinal ↔ Viatura ponte ↔ Torre de rádio',
+    tower: 'Sim, pela viatura ponte',
+    detail: 'Na área de cobertura, a viatura ponte recebe em DMO o sinal das equipes sem acesso à torre e usa TMO para conectá-las à central. Os dois trechos funcionam nos dois sentidos.',
   },
 };
 const roles = {
-  TMO: 'Patrulha TMO',
-  DMO_PAIR: 'Comboio DMO',
-  REPEATER_HUB: 'VTR Repetidora',
-  REPEATER_END: 'Terminal DMO',
-  GATEWAY_HUB: 'VTR Gateway',
-  GATEWAY_END: 'Terminal em sombra',
+  TMO: 'TMO • Pela torre',
+  DMO_PAIR: 'DMO • Direto entre VTRs',
+  REPEATER_HUB: 'REPEATER • VTR repetidora',
+  REPEATER_END: 'DMO • Via repetidora',
+  GATEWAY_HUB: 'GATEWAY • VTR ponte',
+  GATEWAY_END: 'DMO • Via viatura ponte',
 };
 const color = (mode: RadioMode) => `#${RADIO_MODE_COLORS[mode].toString(16).padStart(6, '0')}`;
 
@@ -64,14 +60,19 @@ export class RadioModeHud {
     label: HTMLButtonElement;
     button: HTMLButtonElement;
     representative: boolean;
+    bridge: boolean;
     x: number;
     y: number;
+    width: number;
+    height: number;
+    shown: boolean;
   }> = [];
   private readonly modeButtons = new Map<RadioModeFilter, HTMLButtonElement>();
   private width = window.innerWidth;
   private height = window.innerHeight;
   private mode: RadioModeFilter = 'ALL';
   private followed: VtrAgent | null = null;
+  private followDescription = '';
   private lastTower: SiteTier | undefined;
   private lastConnectedTower: SiteTier | undefined;
   private handoverFrom: SiteTier | undefined;
@@ -79,6 +80,7 @@ export class RadioModeHud {
   private towerStatusReady = false;
   private elapsed = 0;
   private visible = false;
+  private inspecting = false;
 
   constructor(agents: readonly VtrAgent[], private readonly actions: RadioModeHudActions) {
     this.root.className = 'radio-hud';
@@ -86,7 +88,7 @@ export class RadioModeHud {
     this.overlay.className = 'radio-labels';
     this.nav.className = 'radio-nav';
     this.nav.setAttribute('role', 'group');
-    this.nav.setAttribute('aria-label', 'Filtrar ligações TETRA');
+    this.nav.setAttribute('aria-label', 'Selecionar cenário de comunicação TETRA');
 
     const title = document.createElement('span');
     title.className = 'radio-nav-title';
@@ -96,7 +98,7 @@ export class RadioModeHud {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.radioMode = mode;
-      button.textContent = mode === 'ALL' ? 'TODOS' : mode;
+      button.textContent = ({ ALL: 'Todos', TMO: 'TMO · Torre', DMO: 'DMO · Direto', REPEATER: 'Repeater · Repetidora', GATEWAY: 'Gateway · Ponte' })[mode];
       if (mode !== 'ALL') button.style.setProperty('--radio-accent', color(mode));
       button.addEventListener('click', () => actions.onMode(mode));
       this.modeButtons.set(mode, button);
@@ -112,23 +114,26 @@ export class RadioModeHud {
     this.units.setAttribute('aria-label', 'Viaturas do modo selecionado');
     this.stop.type = 'button';
     this.stop.className = 'radio-stop';
-    this.stop.textContent = '← Parar de seguir e voltar à SBS';
+    this.stop.textContent = 'Sair do acompanhamento';
     this.stop.addEventListener('click', actions.onStop);
     const dependency = document.createElement('p');
     dependency.className = 'radio-dependency';
-    dependency.append('Depende da torre (ERB)? ', this.tower);
+    dependency.append('Usa a torre? ', this.tower);
     this.card.append(this.modeHeading, this.route, dependency, this.detail, this.units, this.status);
     this.root.append(this.stop, this.nav, this.card);
 
     const represented = new Set<string>();
     for (const agent of agents) {
+      const bridge = agent.role === 'REPEATER_HUB' || agent.role === 'GATEWAY_HUB';
+      const terminal = agent.role === 'REPEATER_END' || agent.role === 'GATEWAY_END';
+      const roleLabel = `${agent.id} · ${roles[agent.role]}`;
       const label = document.createElement('button');
       label.type = 'button';
       label.hidden = true;
       label.className = 'radio-label';
       label.style.setProperty('--radio-accent', color(agent.radioMode));
-      label.textContent = content[agent.radioMode].label;
-      label.setAttribute('aria-label', `Acompanhar VTR ${agent.id} · ${roles[agent.role]}`);
+      label.textContent = roleLabel;
+      label.setAttribute('aria-label', `Acompanhar VTR ${roleLabel}`);
       label.dataset.vtrId = agent.id;
       const select = () => actions.onSelectVtr(agent.id);
       label.addEventListener('click', select);
@@ -138,16 +143,15 @@ export class RadioModeHud {
       button.type = 'button';
       button.className = 'radio-unit';
       button.dataset.vtrId = agent.id;
-      button.textContent = agent.id;
+      button.textContent = bridge || terminal ? roleLabel : agent.id;
       button.title = roles[agent.role];
-      button.setAttribute('aria-label', `Acompanhar VTR ${agent.id} · ${roles[agent.role]}`);
+      button.setAttribute('aria-label', `Acompanhar VTR ${roleLabel}`);
       button.addEventListener('click', select);
       this.units.append(button);
 
-      const representative = agent.role === 'REPEATER_HUB' || agent.role === 'GATEWAY_HUB' ||
-        (agent.role !== 'REPEATER_END' && agent.role !== 'GATEWAY_END' && !represented.has(agent.pairGroupId));
+      const representative = bridge || (!terminal && !represented.has(agent.pairGroupId));
       if (representative) represented.add(agent.pairGroupId);
-      this.entries.push({ agent, button, label, representative, x: -1, y: -1 });
+      this.entries.push({ agent, button, label, representative, bridge, x: -1, y: -1, width: 0, height: 0, shown: false });
     }
 
     document.body.append(this.overlay, this.root);
@@ -165,7 +169,13 @@ export class RadioModeHud {
   setVisible(visible: boolean): void {
     this.visible = visible;
     this.root.hidden = !visible;
-    this.overlay.hidden = !visible;
+    this.overlay.hidden = !visible || this.inspecting;
+  }
+
+  setInspecting(inspecting: boolean): void {
+    this.inspecting = inspecting;
+    this.overlay.hidden = !this.visible || inspecting;
+    this.card.hidden = inspecting || this.mode === 'ALL';
   }
 
   setMode(mode: RadioModeFilter): void {
@@ -173,15 +183,15 @@ export class RadioModeHud {
     for (const [id, button] of this.modeButtons) {
       button.setAttribute('aria-pressed', String(id === mode));
     }
-    this.card.hidden = mode === 'ALL';
+    this.card.hidden = this.inspecting || mode === 'ALL';
     if (mode === 'ALL') return;
     const info = content[mode];
     this.card.style.setProperty('--radio-accent', color(mode));
-    this.modeHeading.textContent = `Modo ${mode}`;
+    this.modeHeading.textContent = ({ TMO: 'TMO — Pela torre', DMO: 'DMO — Direto entre viaturas', REPEATER: 'Repeater — Viatura repetidora', GATEWAY: 'Gateway — Viatura ponte' })[mode];
     this.route.textContent = info.route;
     this.tower.textContent = info.tower;
     this.detail.textContent = info.detail;
-    for (const entry of this.entries) entry.button.hidden = entry.agent.radioMode !== mode;
+    for (const entry of this.entries) entry.button.hidden = entry.agent.scenario !== mode;
   }
 
   setFollow(agent: VtrAgent | null): void {
@@ -202,36 +212,29 @@ export class RadioModeHud {
       (agent.role !== 'REPEATER_END' || entry.agent.role === 'REPEATER_HUB') &&
       (agent.role !== 'GATEWAY_END' || entry.agent.role === 'GATEWAY_HUB')
     ).map((entry) => entry.agent.id);
-    const local = contacts.length ? ` · Enlace local com ${contacts.join(' e ')}` : '';
-    this.status.textContent = `${agent.id} · ${roles[agent.role]}${local}`;
+    const local = contacts.length ? ` · Comunicação local com ${contacts.join(' e ')}` : '';
+    this.followDescription = `${agent.id} · ${roles[agent.role]}${local}`;
+    this.status.textContent = `Acompanhando ${this.followDescription} · Arraste para girar a câmera`;
   }
 
   update(camera: THREE.Camera, elapsed: number): void {
     this.elapsed = elapsed;
-    if (!this.visible) return;
+    if (!this.visible || this.inspecting) return;
     camera.updateMatrixWorld();
+    const distanceLimit = this.mode === 'ALL' ? 115 : 220;
+    for (const entry of this.entries) entry.shown = false;
+    // Mantém a ponte identificada quando os terminais e a ponte disputam espaço.
     for (const entry of this.entries) {
-      const agent = entry.agent;
-      const position = agent.position;
-      const distanceLimit = this.mode === 'ALL' ? 115 : 220;
-      if ((this.mode !== 'ALL' && this.mode !== agent.radioMode) ||
-          (this.mode === 'ALL' && !entry.representative) ||
-          camera.position.distanceToSquared(position) > distanceLimit * distanceLimit) {
-        entry.label.hidden = true;
-        continue;
-      }
-      this.projected.set(position.x, position.y + 3.2, position.z).project(camera);
-      const x = Math.round((this.projected.x + 1) * this.width * 0.5);
-      const y = Math.round((1 - this.projected.y) * this.height * 0.5);
-      entry.label.hidden = this.projected.z < -1 || this.projected.z > 1 ||
-        x < 75 || x > this.width - 75 || y < 68 || y > this.height - 28;
-      if (entry.label.hidden || (entry.x === x && entry.y === y)) continue;
-      entry.x = x;
-      entry.y = y;
-      entry.label.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
+      if (entry.bridge) this.placeLabel(entry, camera, distanceLimit);
+    }
+    const followedEntry = this.followed && this.entries.find(this.isFollowed);
+    if (followedEntry && !followedEntry.bridge) this.placeLabel(followedEntry, camera, distanceLimit);
+    for (const entry of this.entries) {
+      if (!entry.bridge && entry !== followedEntry) this.placeLabel(entry, camera, distanceLimit);
+      entry.label.hidden = !entry.shown;
     }
     const agent = this.followed;
-    if (!agent || (agent.radioMode !== 'TMO' && agent.radioMode !== 'GATEWAY')) return;
+    if (!agent || (agent.scenario !== 'TMO' && agent.scenario !== 'GATEWAY')) return;
     const tower = this.actions.getTower(agent);
     const changed = !this.towerStatusReady || tower !== this.lastTower;
     if (changed && tower && this.lastConnectedTower && tower !== this.lastConnectedTower) {
@@ -244,11 +247,44 @@ export class RadioModeHud {
     this.lastTower = tower;
     if (tower) this.lastConnectedTower = tower;
     this.towerStatusReady = true;
+    const terminal = agent.role === 'GATEWAY_END';
     const network = tower
-      ? this.handoverFrom ? `Handover ERB ${this.handoverFrom} → ${tower}` : `ERB ${tower} conectada`
-      : 'Fora da cobertura da ERB';
-    const gateway = agent.role === 'GATEWAY_END' ? ' · Via VTR Gateway' : '';
-    this.status.textContent = `${agent.id} · ${network}${gateway}`;
+      ? this.handoverFrom ? `troca automática de torre ${this.handoverFrom} → ${tower}` : `conectada à torre ${tower}`
+      : 'sem sinal da torre';
+    this.status.textContent = `Acompanhando ${this.followDescription} · ${terminal ? 'Viatura ponte: ' : ''}${network} · Arraste para girar a câmera`;
+  }
+
+  private isFollowed = (entry: RadioModeHud['entries'][number]): boolean => entry.agent === this.followed;
+
+  private placeLabel(entry: RadioModeHud['entries'][number], camera: THREE.Camera, distanceLimit: number): void {
+    const { agent, label } = entry;
+    if ((this.mode !== 'ALL' && this.mode !== agent.scenario) ||
+        (this.mode === 'ALL' && !entry.representative && agent !== this.followed) ||
+        camera.position.distanceToSquared(agent.position) > distanceLimit * distanceLimit) return;
+    this.projected.copy(agent.antennaPosition);
+    this.projected.y += 0.8;
+    this.projected.applyMatrix4(camera.matrixWorldInverse);
+    if (this.projected.z >= 0) return;
+    this.projected.applyMatrix4(camera.projectionMatrix);
+    if (this.projected.z < -1 || this.projected.z > 1) return;
+    const x = Math.round((this.projected.x + 1) * this.width * 2) / 4;
+    const y = Math.round((1 - this.projected.y) * this.height * 2) / 4;
+    if (!entry.width) {
+      label.hidden = false;
+      entry.width = label.offsetWidth;
+      entry.height = label.offsetHeight;
+    }
+    if (x < entry.width / 2 || x > this.width - entry.width / 2 ||
+        y < 42 + entry.height || y > this.height - 16) return;
+    for (const other of this.entries) {
+      if (other.shown && Math.abs(x - other.x) < (entry.width + other.width) / 2 + 4 &&
+          y - entry.height < other.y + 4 && y > other.y - other.height - 4) return;
+    }
+    entry.shown = true;
+    if (entry.x === x && entry.y === y) return;
+    entry.x = x;
+    entry.y = y;
+    label.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
   }
 
   dispose(): void {

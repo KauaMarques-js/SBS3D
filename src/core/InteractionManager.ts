@@ -57,7 +57,7 @@ export class InteractionManager {
   private selectedKey: EquipmentKey | null = null;
   private enabled = false;
 
-  private readonly activePointers = new Map<number, { x: number; y: number }>();
+  private readonly activePointers = new Set<number>();
   private downPos: { x: number; y: number; time: number; pointerType: string } | null = null;
   private gestureWasMultiTouch = false;
 
@@ -417,7 +417,7 @@ export class InteractionManager {
     if (!this.enabled) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
-    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.activePointers.add(e.pointerId);
     if (this.activePointers.size > 1) {
       this.gestureWasMultiTouch = true;
       this.downPos = null;
@@ -440,10 +440,6 @@ export class InteractionManager {
 
   private onPointerMove = (e: PointerEvent): void => {
     if (!this.enabled) return;
-    if (this.activePointers.has(e.pointerId)) {
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-
     if (e.pointerType !== 'mouse' || this.activePointers.size > 0) return;
 
     const hit = this.raycastEquipment(e.clientX, e.clientY);
@@ -474,23 +470,24 @@ export class InteractionManager {
     const elapsed = performance.now() - start.time;
     const moveThreshold = start.pointerType === 'touch' ? 10 : 6;
 
-    if (e.pointerType === 'mouse') {
-      const hoverAfter = this.raycastEquipment(e.clientX, e.clientY);
-      this.hoveredKey = hoverAfter ? makeKey(hoverAfter.tier, hoverAfter.id) : null;
-      this.domElement.style.cursor = this.hoveredKey || this.raycastVtr() ? 'pointer' : 'grab';
+    const isTap = dist <= moveThreshold && elapsed <= 520;
+    const isMouse = e.pointerType === 'mouse';
+    if (!isTap && !isMouse) return;
+    const clicked = this.raycastEquipment(e.clientX, e.clientY);
+    const vtr = clicked ? undefined : this.raycastVtr();
+    if (isMouse) {
+      this.hoveredKey = clicked ? makeKey(clicked.tier, clicked.id) : null;
+      this.domElement.style.cursor = clicked || vtr ? 'pointer' : 'grab';
       this.refreshHighlights();
     }
 
-    if (dist > moveThreshold || elapsed > 520) return;
-
-    const clicked = this.raycastEquipment(e.clientX, e.clientY);
+    if (!isTap) return;
     if (clicked) {
       this.callbacks.onHoverChange?.(null, null, e.clientX, e.clientY);
       this.triggerTapRipple(e.clientX, e.clientY);
       this.callbacks.onSelect(clicked.id, clicked.tier);
       return;
     }
-    const vtr = this.raycastVtr();
     if (vtr) {
       this.triggerTapRipple(e.clientX, e.clientY);
       this.callbacks.onSelectVtr(vtr);

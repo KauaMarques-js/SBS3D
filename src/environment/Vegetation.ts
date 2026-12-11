@@ -449,6 +449,7 @@ export interface UnifiedVegetationOptions {
   extraTrees?: readonly ExtraTreeSpot[];
   /** Zonas de grama de MT e AT consolidadas no mesmo InstancedMesh da BT (zero draw calls extras) */
   extraGrassZones?: readonly ExtraGrassZone[];
+  ruralExclusions?: readonly ExclusionZone[];
 }
 
 export function isPointInExclusionZones(
@@ -478,6 +479,7 @@ export function buildVegetation(
   const [btOx, btOy, btOz] = unified?.btOffset ?? [0, 0, 0];
   const extraTrees = unified?.extraTrees ?? [];
   const extraGrassZones = unified?.extraGrassZones ?? [];
+  const ruralExclusions = unified?.ruralExclusions ?? [];
   const isHighway = hasRuralHighway(envPreset);
   const isCR = hasComandoRegional(envPreset);
   const root = new THREE.Group();
@@ -503,6 +505,7 @@ export function buildVegetation(
   disposables.push(leafTex, barkTex, shadowAlpha);
 
   const isInsideCompound = (x: number, z: number, margin: number): boolean => {
+    if (isPointInExclusionZones(x + btOx, z + btOz, ruralExclusions, margin)) return true;
     const inSBS =
       x > COMPOUND_BOUNDS.xMin - margin &&
       x < COMPOUND_BOUNDS.xMax + margin &&

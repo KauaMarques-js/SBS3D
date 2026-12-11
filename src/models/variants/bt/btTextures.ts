@@ -234,7 +234,7 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
   rtCtx.font = '500 22px "IBM Plex Mono", monospace';
   rtCtx.fillStyle = '#73b9cf';
   rtCtx.fillText('I: 08.4A', 454, 282);
-  rtCtx.fillText('FLT  OK', 454, 336);
+  rtCtx.fillText('STATUS OK', 454, 336);
   // Barra de carga da bateria no LCD
   rtCtx.strokeStyle = '#6eb4ca';
   rtCtx.lineWidth = 3;
@@ -287,10 +287,10 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
   rtCtx.strokeRect(666, 98, 166, 186);
   rtCtx.fillStyle = '#1f2937';
   rtCtx.font = '700 20px "IBM Plex Mono", monospace';
-  rtCtx.fillText('RETIF 48V', 680, 146);
+  rtCtx.fillText('FONTE 48 V', 680, 146);
   rtCtx.fillStyle = '#4b5563';
   rtCtx.font = '500 15px "IBM Plex Mono", monospace';
-  rtCtx.fillText('SBS • ERB BT', 680, 184);
+  rtCtx.fillText('SBS • ESTAÇÃO BT', 680, 184);
   rtCtx.fillText('SN 4082-119', 680, 214);
   // Micro código de barras
   rtCtx.fillStyle = '#111827';
@@ -319,7 +319,7 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
   // Legenda sutil de entrada no painel esquerdo
   rtCtx.fillStyle = '#525c67';
   rtCtx.font = '600 18px "IBM Plex Mono", monospace';
-  rtCtx.fillText('POWER UNIT', 214, 868);
+  rtCtx.fillText('FONTE', 214, 868);
 
   const rectifierMap = finalizeMap(rtC, aniso, true);
   const rectifierBump = finalizeMap(rtBC, aniso, false);
@@ -374,7 +374,7 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
 
   brCtx.fillStyle = '#374151';
   brCtx.font = '600 20px "IBM Plex Mono", monospace';
-  brCtx.fillText('AC ON   ALM', 118, 286);
+  brCtx.fillText('ENERGIA  ALERTA', 118, 286);
 
   // Pequena janela/faixa escura de bornes/indicadores no canto inferior esquerdo
   brCtx.fillStyle = '#1e242b';
@@ -405,7 +405,7 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
   // Cabeçalho discreto acima da janela DIN
   brCtx.fillStyle = '#2b3440';
   brCtx.font = '700 24px "IBM Plex Mono", monospace';
-  brCtx.fillText('DISTRIBUIÇÃO DC / DISJUNTORES', winX, 198);
+  brCtx.fillText('DISJUNTORES', winX, 198);
 
   // Faixa nítida de etiquetas individuais sob os 10 mini-disjuntores
   brCtx.fillStyle = '#f1f3f5';
@@ -414,7 +414,7 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
   brCtx.lineWidth = 3;
   brCtx.strokeRect(winX, 710, winW, 92);
 
-  const breakerLabels = ['Q1', 'Q2', 'B1', 'B2', 'R1', 'R2', 'ERB', 'LNK', 'FAN', 'AUX'];
+  const breakerLabels = ['Q1', 'Q2', 'B1', 'B2', 'R1', 'R2', 'RÁDIO', 'REDE', 'VENT.', 'AUX'];
   const colStep = winW / breakerLabels.length;
   brCtx.font = '700 18px "IBM Plex Mono", monospace';
   brCtx.textAlign = 'center';
@@ -509,8 +509,8 @@ export function createBTRackTextures(aniso = 8): BTRackTextureSet {
   btCtx.fillText('12V • 105Ah', 124, 212);
   btCtx.fillStyle = '#4b5563';
   btCtx.font = '500 14px "IBM Plex Mono", monospace';
-  btCtx.fillText('AGM DEEP CYCLE • TELECOM', 124, 242);
-  btCtx.fillText('FLUTUAÇÃO: 13.6V - 13.8V', 124, 265);
+  btCtx.fillText('AGM • USO EM RÁDIO', 124, 242);
+  btCtx.fillText('TENSÃO EM ESPERA: 13,6–13,8 V', 124, 265);
 
   const batteryLabelMap = finalizeMap(btC, aniso, true);
 
@@ -600,7 +600,7 @@ export function createBTCabinetTextures(aniso = 8): BTCabinetTextureSet {
   deCtx.fillText('GABINETE OUTDOOR', 162, 308);
   deCtx.fillStyle = '#b9bec6';
   deCtx.font = '500 17px "IBM Plex Mono", monospace';
-  deCtx.fillText('SBS • ERB BT • IP55', 162, 335);
+  deCtx.fillText('SBS • ESTAÇÃO BT • IP55', 162, 335);
 
   // Venezianas inferiores de admissão de ar
   for (let i = 0; i < 7; i++) {
@@ -752,7 +752,7 @@ export function createBTCabinetTextures(aniso = 8): BTCabinetTextureSet {
   // Conteúdo nítido do esquema elétrico unifilar
   diCtx.fillStyle = '#182028';
   diCtx.font = '700 18px "IBM Plex Mono", monospace';
-  diCtx.fillText('ESQUEMA ELÉTRICO — ERB BT', docX + 24, docY + 38);
+  diCtx.fillText('ENERGIA DA ESTAÇÃO BT', docX + 24, docY + 38);
   diCtx.strokeStyle = '#334155';
   diCtx.lineWidth = 2.5;
   diCtx.strokeRect(docX + 24, docY + 58, 92, 46);
@@ -774,11 +774,11 @@ export function createBTCabinetTextures(aniso = 8): BTCabinetTextureSet {
 
   diCtx.fillStyle = '#1e293b';
   diCtx.font = '600 13px "IBM Plex Mono", monospace';
-  diCtx.fillText('AC IN', docX + 44, docY + 86);
-  diCtx.fillText('QDC / 48V', docX + 170, docY + 86);
-  diCtx.fillText('ERB BT', docX + 322, docY + 86);
+  diCtx.fillText('ENTRADA', docX + 44, docY + 86);
+  diCtx.fillText('FONTE 48 V', docX + 170, docY + 86);
+  diCtx.fillText('RÁDIO BT', docX + 322, docY + 86);
   diCtx.fillText('BATERIA', docX + 176, docY + 154);
-  diCtx.fillText('LINK', docX + 332, docY + 154);
+  diCtx.fillText('LIGAÇÃO', docX + 332, docY + 154);
 
   diCtx.fillStyle = '#475569';
   diCtx.font = '500 12px "IBM Plex Mono", monospace';
