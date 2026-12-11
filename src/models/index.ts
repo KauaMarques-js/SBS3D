@@ -78,7 +78,7 @@ export function buildSBSStation(
 
   // Conjunto de solo conforme a variante (BT compacto vs MT/AT container climatizado)
   const groundVariant =
-    tier === 'BT' ? buildGroundVariantBT(pbr) : buildGroundVariantMT(pbr, tier);
+    tier === 'BT' ? buildGroundVariantBT(pbr) : buildGroundVariantMT(pbr);
 
   // 04 — Gabinete Outdoor Compacto (BT) ou Container Abrigo (MT/AT)
   tagEquipmentMeshes(groundVariant.shelter.group, '04');

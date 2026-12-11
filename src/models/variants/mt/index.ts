@@ -1,8 +1,5 @@
 import * as THREE from 'three';
 import { PBRLibrary } from '../../../materials/pbrLibrary';
-import { SiteTier } from '../../../presets/siteConfig';
-import { buildRackInterno } from '../../RackInterno';
-import { buildRadioErbTeltronic } from '../../RadioErbTeltronic';
 import type { ShelterController } from '../../GabineteAbrigo';
 import { buildGabinete41UMT } from './Gabinete41UMT';
 
@@ -23,19 +20,15 @@ export interface GroundVariantAssembly {
  * - 03: BSR — Base Station Repeater TETRA interno no rack 19"
  */
 export function buildGroundVariantMT(
-  pbr: PBRLibrary,
-  tier: SiteTier = 'MT'
+  pbr: PBRLibrary
 ): GroundVariantAssembly {
   const shelter = buildGabinete41UMT(pbr);
-  const rack = buildRackInterno(pbr, tier);
-  const erb = buildRadioErbTeltronic(pbr, tier);
 
   return {
     shelter,
-    rackGroup: rack.group,
-    rackLeds: rack.leds,
-    erbGroup: erb,
+    rackGroup: shelter.rackGroup,
+    rackLeds: shelter.rackLeds,
+    erbGroup: shelter.erbGroup,
     batteryBoxGroup: shelter.batteryBoxGroup,
-    disposeExtra: rack.dispose,
   };
 }

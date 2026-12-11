@@ -812,13 +812,40 @@ function bootstrap(): void {
 
   const modal = new EquipmentModal(dismissSelection, openLearnMore);
 
-  const setRadioMode = (mode: RadioModeFilter): void => {
+  const setRadioMode = (mode: RadioModeFilter, autoFollow = true): void => {
     if (selectedId && !detailView.isOpen()) dismissSelection();
     const followed = camCtrl.followedVtrId;
-    if (followed && mode !== 'ALL' && vtrById.get(followed)?.scenario !== mode) stopFollowingAndReturn();
+    if (followed && (mode === 'ALL' || vtrById.get(followed)?.scenario !== mode)) {
+      stopFollowing();
+    }
     const updated = setSceneConfig({ activeRadioMode: mode });
     rfSignal.setMode(updated.activeRadioMode);
     radioHud.setMode(updated.activeRadioMode);
+    if (mode === 'ALL') {
+      stopFollowing();
+      radioHud.setFollow(null);
+      focusVertex(getCurrentSiteTier());
+      return;
+    }
+    if (!autoFollow || !isStarted) return;
+    const candidates = allVtrAgents.filter((agent) => {
+      if (agent.scenario !== mode) return false;
+      if (mode === 'REPEATER') return agent.role === 'REPEATER_HUB';
+      if (mode === 'GATEWAY') return agent.role === 'GATEWAY_HUB';
+      if (mode === 'DMO') return agent.role === 'DMO_PAIR';
+      return agent.role === 'TMO';
+    });
+    const stationOffset = TIER_WORLD_OFFSETS[getCurrentSiteTier()];
+    const primary = candidates.sort((a, b) => {
+      const da = mode === 'TMO'
+        ? a.position.distanceToSquared(new THREE.Vector3(...stationOffset))
+        : 0;
+      const db = mode === 'TMO'
+        ? b.position.distanceToSquared(new THREE.Vector3(...stationOffset))
+        : 0;
+      return da - db || a.id.localeCompare(b.id);
+    })[0];
+    if (primary) selectVtr(primary.id);
   };
 
   const stopFollowing = (): boolean => {
@@ -846,7 +873,7 @@ function bootstrap(): void {
     modal.hide();
     closeAllSheltersExcept();
     stopFollowing();
-    setRadioMode(agent.scenario);
+    setRadioMode(agent.scenario, false);
     camCtrl.followVtr(agent);
     radioHud.setFollow(agent);
   };

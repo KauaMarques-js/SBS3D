@@ -391,6 +391,9 @@ export class CameraController {
   }
 
   public cancelActiveFlight = (): void => {
+    gsap.killTweensOf(this.camera);
+    gsap.killTweensOf(this.camera.position);
+    gsap.killTweensOf(this.controls.target);
     if (this.isCrossWorldFlying && this.controls.enabled) {
       this.camera.fov = HERO_CAMERA_FOV;
       this.camera.updateProjectionMatrix();
@@ -411,8 +414,7 @@ export class CameraController {
     this.cancelActiveFlight();
     this.freeView = true;
     this.followedVtr = agent;
-    this.followAnchor.copy(agent.position);
-    this.followAnchor.y += 1.3;
+    this.followAnchor.copy(agent.antennaPosition);
     this.followStartCamera.subVectors(this.camera.position, this.followAnchor);
     this.followStartTarget.subVectors(this.controls.target, this.followAnchor);
     this.setFollowOffset(agent);
@@ -451,12 +453,13 @@ export class CameraController {
   };
 
   private setFollowOffset(agent: VtrAgent): void {
-    this.followOffset.set(8, 6, -12).applyAxisAngle(WORLD_UP, agent.meshRoot.rotation.y);
+    const distance = agent.role === 'REPEATER_HUB' ? 19 : agent.role === 'GATEWAY_HUB' ? 16 : 13;
+    const height = agent.role === 'REPEATER_HUB' ? 8 : 6;
+    this.followOffset.set(distance * 0.62, height, -distance).applyAxisAngle(WORLD_UP, agent.meshRoot.rotation.y);
   }
 
   private updateFollow(agent: VtrAgent, delta: number): void {
-    this.followNext.copy(agent.position);
-    this.followNext.y += 1.3;
+    this.followNext.copy(agent.antennaPosition);
     this.followDelta.copy(this.followNext).sub(this.followAnchor)
       .multiplyScalar(1 - Math.exp(-delta * 14));
     this.followAnchor.add(this.followDelta);
