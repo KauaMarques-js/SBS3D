@@ -994,26 +994,28 @@ export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean)
     return Math.atan2(front.x - back.x, front.z - back.z);
   };
 
-  const moveUrbanPatrol = (index: number, distance: number, elapsed: number): void => {
+  const moveUrbanPatrol = (index: number, distance: number, elapsed: number, distanceTraveled: number): void => {
     const progress = THREE.MathUtils.euclideanModulo(distance, patrolLength);
     const yaw = longPatrolRoute && progress >= shortPatrolRoute.length
       ? samplePose(longPatrolRoute, progress - shortPatrolRoute.length)
       : samplePose(shortPatrolRoute, progress);
-    vtrFleet.move(index, point.x, point.y, point.z, yaw, elapsed);
+    vtrFleet.move(index, point.x, point.y, point.z, yaw, elapsed, distanceTraveled);
   };
 
   const updateFixedRouteTraffic = (elapsed: number, deltaSeconds: number) => {
     const dt = Math.min(deltaSeconds, 0.12);
+    const ringStep = 11 * dt;
+    const patrolStep = 5.4 * dt;
     for (let direction = 0; direction < ringTraffic.length; direction++) {
       const traffic = ringTraffic[direction];
       const spacing = traffic.route.length / slotsPerDirection;
-      traffic.distance = (traffic.distance + 11 * dt) % traffic.route.length;
+      traffic.distance = (traffic.distance + ringStep) % traffic.route.length;
       let vtr = direction * patrolSlots.length;
       let car = direction * carsPerDirection;
       for (let slot = 0; slot < slotsPerDirection; slot++) {
         const yaw = samplePose(traffic.route, traffic.distance + slot * spacing);
         if (patrolSlots.includes(slot)) {
-          vtrFleet.move(vtr++, point.x, point.y, point.z, yaw, elapsed);
+          vtrFleet.move(vtr++, point.x, point.y, point.z, yaw, elapsed, ringStep);
           continue;
         }
         routeDummy.position.set(point.x, point.y + 0.28, point.z);
@@ -1031,16 +1033,16 @@ export function buildCityConnectorInfill(pbr: PBRLibrary, hasBtHighway: boolean)
       }
     }
 
-    convoyDistance = (convoyDistance + 5.4 * dt) % convoyRoute.length;
+    convoyDistance = (convoyDistance + patrolStep) % convoyRoute.length;
     for (let index = 0; index < 2; index++) {
       const yaw = samplePose(convoyRoute, convoyDistance + index * 22);
-      vtrFleet.move(convoyStart + index, point.x, point.y, point.z, yaw, elapsed);
+      vtrFleet.move(convoyStart + index, point.x, point.y, point.z, yaw, elapsed, patrolStep);
     }
-    patrolDistance = (patrolDistance + 5.4 * dt) % patrolLength;
+    patrolDistance = (patrolDistance + patrolStep) % patrolLength;
     // As viaturas usam o mesmo sentido, com distância entre os dois grupos.
     for (let index = 0; index < 3; index++) {
-      moveUrbanPatrol(gatewayStart + index, patrolDistance - index * 12, elapsed);
-      moveUrbanPatrol(repeaterStart + index, patrolDistance - 52 - index * 18, elapsed);
+      moveUrbanPatrol(gatewayStart + index, patrolDistance - index * 12, elapsed, patrolStep);
+      moveUrbanPatrol(repeaterStart + index, patrolDistance - 52 - index * 18, elapsed, patrolStep);
     }
 
     vtrFleet.update(elapsed);

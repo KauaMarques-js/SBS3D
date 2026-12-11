@@ -883,6 +883,10 @@ body {
   will-change: transform, opacity;
 }
 
+body:has(.radio-hud:not([hidden])) .interaction-hint {
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px);
+}
+
 .hint-icon-wrap {
   position: relative;
   width: 22px;

@@ -15,6 +15,7 @@ export interface RFTowerNode {
 export interface RFSignalConfig {
   /** Pares de coordenadas mundiais [pontoA, pontoB] dos enlaces micro-ondas entre torres (ex.: BT↔MT↔AT↔BT) */
   linkPairs: Array<[THREE.Vector3, THREE.Vector3]>;
+  fixedRadioLinks: Array<[THREE.Vector3, THREE.Vector3]>;
   /** Lista de torres ativas no chunk para cobertura de área ampla e handover automático de VTRs */
   towers: readonly RFTowerNode[];
   /** Lista viva de VTRs móveis rastreadas em coordenadas mundiais (carros civis e ônibus nunca ativam sinal) */
@@ -104,18 +105,24 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
 
   const disposables: Array<{ dispose(): void }> = [];
   const networkMeshes: THREE.Object3D[] = [];
+  const fixedRadioMeshes: THREE.Object3D[] = [];
   const timeUniforms: Array<{ value: number }> = [];
 
   // ===========================================================================
   // 1. ENLACES MICRO-ONDAS TORRE ↔ TORRE (Rádio Enlace 05: BT ↔ AT e MT ↔ AT)
   // ===========================================================================
-  for (let i = 0; i < config.linkPairs.length; i++) {
-    const [pStart, pEnd] = config.linkPairs[i];
+  const radioLinks = [
+    ...config.linkPairs.map((points) => ({ points, fixed: false })),
+    ...config.fixedRadioLinks.map((points) => ({ points, fixed: true })),
+  ];
+  for (const { points: [pStart, pEnd], fixed } of radioLinks) {
     const span = pStart.distanceTo(pEnd);
     const tubeRadius = span > 220 ? 0.24 : 0.12;
     const dashFreq = Math.max(95.0, Math.min(220.0, span * 0.42));
 
-    const curve = new THREE.LineCurve3(pStart, pEnd);
+    const curve = fixed
+      ? new THREE.QuadraticBezierCurve3(pStart, pStart.clone().lerp(pEnd, 0.5).add(new THREE.Vector3(0, 8, 0)), pEnd)
+      : new THREE.LineCurve3(pStart, pEnd);
     const tubeGeo = new THREE.TubeGeometry(curve, 28, tubeRadius, 5, false);
     disposables.push(tubeGeo);
 
@@ -130,8 +137,8 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
         uTime,
         uOpacity: { value: 1 },
         uDashFreq: { value: dashFreq },
-        uColorCore: { value: new THREE.Color(0x9ef5ff) },
-        uColorGlow: { value: new THREE.Color(0x38bdf8) },
+        uColorCore: { value: new THREE.Color(fixed ? RADIO_MODE_COLORS.TMO : 0x9ef5ff) },
+        uColorGlow: { value: new THREE.Color(fixed ? RADIO_MODE_COLORS.TMO : 0x38bdf8) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -167,7 +174,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
     linkMesh.frustumCulled = false;
     linkMesh.renderOrder = 6;
     root.add(linkMesh);
-    networkMeshes.push(linkMesh);
+    (fixed ? fixedRadioMeshes : networkMeshes).push(linkMesh);
   }
 
   // ===========================================================================
@@ -519,6 +526,7 @@ export function buildRFSignalSystem(config: RFSignalConfig): RFSignalSystem {
       activeMode = mode;
       sharedWaveMat.uniforms.uOpacity.value = activeMode === 'GATEWAY' ? 0.7 : 1;
       for (const mesh of networkMeshes) mesh.visible = matchesMode('TMO') || mode === 'GATEWAY';
+      for (const mesh of fixedRadioMeshes) mesh.visible = matchesMode('TMO');
     },
     update(elapsed) {
       const dt = Math.min(0.1, Math.max(0, elapsed - lastTime));

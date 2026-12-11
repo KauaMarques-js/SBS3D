@@ -5,9 +5,9 @@ import { VtrAgent } from '../systems/VtrFleet';
 const modes: RadioMode[] = ['TMO', 'DMO', 'REPEATER', 'GATEWAY'];
 const content = {
   TMO: {
-    route: 'VTR ↔ Torre SBS',
+    route: 'VTR e terminal fixo ↔ Torre SBS',
     tower: 'Sim',
-    detail: 'A rede de torres amplia a cobertura e conecta a viatura à central. Em deslocamento, o rádio troca de torre automaticamente.',
+    detail: 'A rede conecta as viaturas e os terminais fixos das unidades à central. No SISPen, o terminal fica no posto da Polícia Penal dentro do presídio. Em deslocamento, a viatura troca de torre automaticamente.',
   },
   DMO: {
     route: 'VTR ↔ VTR',

@@ -564,6 +564,10 @@ function bootstrap(): void {
       [mtDishes[0], atDishes[1]], // Rádio Enlace (05) MT ↔ Rádio Enlace (05) AT
     ],
     towers: towerNodes,
+    fixedRadioLinks: towerNodes.flatMap(({ tier, omniTopPosition }): Array<[THREE.Vector3, THREE.Vector3]> => {
+      const antenna = vertices.get(tier)?.facility?.fixedRadioAntenna;
+      return antenna ? [[antenna.getWorldPosition(new THREE.Vector3()), omniTopPosition]] : [];
+    }),
     vtrAgents: allVtrAgents,
   });
   sceneManager.scene.add(rfSignal.group);

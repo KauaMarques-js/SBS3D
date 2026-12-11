@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addFixedRadioTerminal } from './facilities/FixedRadioTerminal';
 import { PBRLibrary } from '../materials/pbrLibrary';
 import { getCurrentSecurityForce } from '../presets/siteConfig';
 import { getTerrainHeight } from './TerrainAndYard';
@@ -80,6 +81,7 @@ export interface ComandoRegionalOptions {
 
 export interface ComandoRegionalBuildResult {
   group: THREE.Group;
+  fixedRadioAntenna: THREE.Object3D;
   dispose(): void;
 }
 
@@ -196,6 +198,7 @@ export function buildComandoRegional(
   building.receiveShadow = true;
   lockStatic(building);
   root.add(building);
+  const fixedRadioAntenna = addFixedRadioTerminal(root, pbr, disposables, bCx, floorY, bCz, floorY + bH + 0.08);
 
   // Platibanda limpa (4 faixas de borda superior emoldurando a cobertura metálica)
   const parH = 0.42;
@@ -627,6 +630,7 @@ export function buildComandoRegional(
 
   return {
     group: root,
+    fixedRadioAntenna,
     dispose() {
       disposables.forEach((d) => d.dispose());
     },

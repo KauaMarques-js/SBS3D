@@ -67,38 +67,38 @@ function tintVertices(geometry: THREE.BufferGeometry, hex: number): THREE.Buffer
   return geometry;
 }
 
+export const VTR_TIRE_RADIUS = 0.376;
+const VTR_TIRE_SIDES = 8;
+export const VTR_AXLE_HEIGHT = VTR_TIRE_RADIUS * Math.cos(Math.PI / VTR_TIRE_SIDES);
+
 export function buildVtrWheels() {
   const tires = new Surface();
   const steel = new Surface();
   const lugDisc = new Surface();
-  const tireSides = 8;
-  const wheelY = 0.376 * Math.cos(Math.PI / tireSides);
   for (const side of [-1, 1]) {
-    for (const z of [-1.4, 1.4]) {
-      const wheelCenter = (radius: number, index: number, x: number): Point => {
-        const angle = (index + 0.5) * Math.PI * 2 / tireSides;
-        return [side * x, wheelY + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+    const wheelCenter = (radius: number, index: number, x: number): Point => {
+      const angle = (index + 0.5) * Math.PI * 2 / VTR_TIRE_SIDES;
+      return [side * x, Math.cos(angle) * radius, Math.sin(angle) * radius];
+    };
+    for (let i = 0; i < VTR_TIRE_SIDES; i++) {
+      tires.quad(
+        wheelCenter(0.366, i, 0.76), wheelCenter(0.366, i + 1, 0.76),
+        wheelCenter(VTR_TIRE_RADIUS, i + 1, 0.995), wheelCenter(VTR_TIRE_RADIUS, i, 0.995), side < 0
+      );
+      const hubCenter: Point = [side * 1.005, 0, 0];
+      const tireCenter: Point = [side * 0.994, 0, 0];
+      const outer = (radius: number, depth: number): [Point, Point] => {
+        const a = wheelCenter(radius, i, depth);
+        const b = wheelCenter(radius, i + 1, depth);
+        return side < 0 ? [b, a] : [a, b];
       };
-      for (let i = 0; i < tireSides; i++) {
-        tires.quad(
-          wheelCenter(0.366, i, 0.76), wheelCenter(0.366, i + 1, 0.76),
-          wheelCenter(0.376, i + 1, 0.995), wheelCenter(0.376, i, 0.995), side < 0
-        );
-        const hubCenter: Point = [side * 1.005, wheelY, z];
-        const tireCenter: Point = [side * 0.994, wheelY, z];
-        const outer = (radius: number, depth: number): [Point, Point] => {
-          const a = wheelCenter(radius, i, depth);
-          const b = wheelCenter(radius, i + 1, depth);
-          return side < 0 ? [b, a] : [a, b];
-        };
-        tires.triangle(tireCenter, ...outer(0.376, 0.995));
-        steel.triangle(hubCenter, ...outer(0.244, 1.005));
-      }
-      // A calota central é escura e fica em relevo no aço estampado.
-      const x = side * 1.008;
-      lugDisc.quad([x, wheelY - 0.08, z], [x, wheelY, z - 0.08],
-        [x, wheelY + 0.08, z], [x, wheelY, z + 0.08], side < 0);
+      tires.triangle(tireCenter, ...outer(VTR_TIRE_RADIUS, 0.995));
+      steel.triangle(hubCenter, ...outer(0.244, 1.005));
     }
+    // A calota central é escura e fica em relevo no aço estampado.
+    const x = side * 1.008;
+    lugDisc.quad([x, -0.08, 0], [x, 0, -0.08],
+      [x, 0.08, 0], [x, 0, 0.08], side < 0);
   }
   return {
     tires: tires.geometry(),

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PBRLibrary } from '../materials/pbrLibrary';
 import { RADIO_MODE_COLORS, RadioMode, SecurityForce } from '../presets/siteConfig';
-import { buildVtrModel, buildVtrWheels } from './VtrModel';
+import { buildVtrModel, buildVtrWheels, VTR_AXLE_HEIGHT, VTR_TIRE_RADIUS } from './VtrModel';
 import { createVtrPaint } from './VtrPaint';
 
 type VtrRole = 'TMO' | 'DMO_PAIR' | 'REPEATER_HUB' | 'REPEATER_END' | 'GATEWAY_HUB' | 'GATEWAY_END';
@@ -152,9 +152,15 @@ export function createVtrFleet(
     node.userData.ignoreRaycast = true;
     const redMat = light(RED_LED);
     const otherMat = light(OTHER_LED[spec.force]);
+    const axles = [-1.4, 1.4].map((z) => {
+      const axle = new THREE.Group();
+      axle.position.set(0, VTR_AXLE_HEIGHT, z);
+      axle.add(new THREE.Mesh(wheels.tires, rubber), new THREE.Mesh(wheels.steel, steel));
+      return axle;
+    });
     root.add(
       body, new THREE.Mesh(model.trim, trim), new THREE.Mesh(model.glass, glass),
-      new THREE.Mesh(wheels.tires, rubber), new THREE.Mesh(wheels.steel, steel),
+      ...axles,
       new THREE.Mesh(model.lights[0], redMat), new THREE.Mesh(model.lights[1], otherMat), node,
     );
     root.traverse((object) => { object.userData.vtrId = spec.id; });
@@ -169,7 +175,7 @@ export function createVtrFleet(
       roofHeight: model.antennaTip.y - 0.47,
       antennaPosition: new THREE.Vector3(), antennaNode: node,
     };
-    return { agent, root, redMat, otherMat, phase, tip: model.antennaTip };
+    return { agent, root, axles, redMat, otherMat, phase, tip: model.antennaTip };
   });
 
   const [ox, oy, oz] = worldOffset;
@@ -178,11 +184,14 @@ export function createVtrFleet(
   return {
     group,
     agents,
-    move(index: number, x: number, y: number, z: number, yaw: number, elapsed: number): void {
+    move(index: number, x: number, y: number, z: number, yaw: number, elapsed: number, distanceTraveled: number): void {
       const vehicle = vehicles[index];
       const { agent, tip } = vehicle;
       vehicle.root.position.set(x, y, z);
       vehicle.root.rotation.y = yaw;
+      for (const axle of vehicle.axles) {
+        axle.rotation.x = (axle.rotation.x + distanceTraveled / VTR_TIRE_RADIUS) % (2 * Math.PI);
+      }
       agent.position.set(x + ox, y + oy, z + oz);
       const sin = Math.sin(yaw);
       const cos = Math.cos(yaw);

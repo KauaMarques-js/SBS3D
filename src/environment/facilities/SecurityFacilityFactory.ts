@@ -8,6 +8,7 @@ import {
   buildComandoRegional,
 } from '../ComandoRegional';
 import { getTerrainHeight } from '../TerrainAndYard';
+import { addFixedRadioTerminal } from './FixedRadioTerminal';
 
 export interface SecurityFacilityOptions {
   tier: SiteTier;
@@ -17,6 +18,7 @@ export interface SecurityFacilityOptions {
 
 export interface SecurityFacilityBuildResult {
   group: THREE.Group;
+  fixedRadioAntenna: THREE.Object3D;
   dispose(): void;
 }
 
@@ -45,6 +47,7 @@ export function buildSecurityFacility(
   root.name = `SecurityFacility_${force}_${tier}`;
 
   const disposables: Array<{ dispose(): void }> = [];
+  let fixedRadioAntenna: THREE.Object3D;
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     disposables.push(g);
     return g;
@@ -518,6 +521,21 @@ export function buildSecurityFacility(
     lockStatic(wtRoofMesh);
     root.add(wtShaftMesh, wtCabinMesh, wtRoofMesh);
 
+    // Posto interno da Polícia Penal.
+    const postX = tier === 'BT' ? pBounds.xMax - 5.2 : pBounds.xMax - 2.5;
+    const postZ = tier === 'BT' ? pcz - 1 : pcz;
+    const postHeight = tier === 'BT' ? 3.4 : 2.7;
+    const post = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(tier === 'BT' ? 6.8 : 3.4, postHeight, tier === 'BT' ? 11.4 : 2.8)),
+      pbr.crStucco
+    );
+    post.position.set(postX, prisonY + postHeight * 0.5, postZ);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    lockStatic(post);
+    root.add(post);
+    fixedRadioAntenna = addFixedRadioTerminal(root, pbr, disposables, postX, prisonY, postZ, prisonY + postHeight);
+
     // 2 Pavilhões Internos em BoxGeometry cinza-claro com janelas gradeadas pintadas na textura
     if (tier === 'BT') {
       const pavMats: THREE.Material[] = [
@@ -546,16 +564,6 @@ export function buildSecurityFacility(
         root.add(pao);
       });
 
-      // Bloco de apoio / refeitório menor à direita dentro da muralha
-      const auxBlock = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(6.8, 3.4, 11.4)),
-        pbr.crStucco
-      );
-      auxBlock.position.set(pBounds.xMax - 5.2, prisonY + 1.7, pcz - 1.0);
-      auxBlock.castShadow = true;
-      auxBlock.receiveShadow = true;
-      lockStatic(auxBlock);
-      root.add(auxBlock);
     }
 
     // 2 Viaturas POLÍCIA PENAL estacionadas no pátio frontal (< 260 tris cada)
@@ -650,7 +658,7 @@ export function buildSecurityFacility(
   // ===========================================================================
   // 2B. MÓDULO CBMT — CORPO DE BOMBEIROS MILITAR (Quartel 3 Baias + ABT + UR)
   // ===========================================================================
-  if (force === 'CBMT') {
+  else {
     const bW = 14.6;
     const bH = 5.15;
     const bD = 7.8;
@@ -695,6 +703,7 @@ export function buildSecurityFacility(
     // 2. Ala administrativa sólida à esquerda (largura 3.4m) + paredes traseira e lateral direita da garagem
     const officeW = 3.4;
     const officeX = bCx - bW * 0.5 + officeW * 0.5; // 15.9
+    fixedRadioAntenna = addFixedRadioTerminal(root, pbr, disposables, officeX, floorY, bCz, floorY + bH);
     const officeGeo = trackGeo(new THREE.BoxGeometry(officeW, bayH, bD));
     const oUv = officeGeo.attributes.uv;
     for (let vi = 16; vi < 20; vi++) {
@@ -916,6 +925,7 @@ export function buildSecurityFacility(
 
   return {
     group: root,
+    fixedRadioAntenna,
     dispose() {
       disposables.forEach((d) => d.dispose());
     },
